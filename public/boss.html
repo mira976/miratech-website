@@ -2,237 +2,399 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MIRATECH | Device Control Console</title>
+<title>MIRATECH | Remote Control Console v2</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="/socket.io/socket.io.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:#070B14;color:#E6EAF2}
+  header{background:#0B1120;border-bottom:1px solid #1E293B;padding:0 20px;height:68px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
+  .wrap{max-width:1150px;margin:0 auto;padding:24px 20px}
+  .card{background:#0F172A;border:1px solid #1E293B;border-radius:16px;padding:20px;margin-bottom:14px}
+  .btn{border:none;padding:11px 16px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  .btn-red{background:#DC2626;color:#fff}
+  .btn-blue{background:#00D4FF;color:#000}
+  .btn-dark{background:#1E293B;color:#fff;border:1px solid #334155}
+  .btn-ghost{background:transparent;color:#E6EAF2;border:1px solid #334155}
+  .btn-green{background:#16A34A;color:#fff}
+  .badge{padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
+  .online{background:#052E1F;color:#22C55E;border:1px solid #14532D}
+  .offline{background:#1E293B;color:#94A3B8;border:1px solid #334155}
+  .pending{background:#422006;color:#FDBA74;border:1px solid #92400E}
+  input{width:100%;background:#020617;border:1px solid #334155;color:#fff;border-radius:10px;padding:13px 14px;font-size:15px;outline:none}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  @media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}}
+  video,img.live{width:100%;display:block;max-height:420px;object-fit:contain;background:#000;cursor:crosshair}
+  .small{font-size:12px;color:#94A3B8}
+  .muted{color:#94A3B8}
+</style>
 </head>
-<body style="margin:0; font-family:Inter, Segoe UI, Arial, sans-serif; background:#070B14; color:#E6EAF2;">
+<body>
 
-<!-- HEADER -->
-<header style="background:#0B1120; border-bottom:1px solid #1E293B; padding:0 28px; height:68px; display:flex; align-items:center; justify-content:space-between; position:sticky; top:0; z-index:10;">
-  <div style="display:flex; align-items:center; gap:14px;">
-    <div style="width:40px; height:40px; background:#00D4FF; border-radius:10px; display:flex; align-items:center; justify-content:center;"><i data-lucide="monitor-cog" style="width:22px; height:22px; color:#000;"></i></div>
+<header>
+  <div style="display:flex;align-items:center;gap:14px;">
+    <div style="width:40px;height:40px;background:#00D4FF;border-radius:10px;display:flex;align-items:center;justify-content:center;"><i data-lucide="monitor-cog" style="width:22px;height:22px;color:#000;"></i></div>
     <div>
-      <div style="font-size:20px; font-weight:800; letter-spacing:1.5px; line-height:1;">MIRA<span style="color:#00D4FF;">TECH</span></div>
-      <div style="font-size:11px; color:#94A3B8; letter-spacing:0.5px;">ENTERPRISE DEVICE CONTROL</div>
+      <div style="font-size:20px;font-weight:800;letter-spacing:1.5px;line-height:1;">MIRA<span style="color:#00D4FF;">TECH</span></div>
+      <div style="font-size:11px;color:#94A3B8;">REMOTE CONTROL v2</div>
     </div>
   </div>
-  <div style="display:flex; align-items:center; gap:16px;">
-    <div style="display:flex; align-items:center; gap:6px; font-size:13px;"><span style="width:8px; height:8px; background:#22C55E; border-radius:50%; display:inline-block;"></span> Cloud Connected</div>
-    <div style="display:flex; align-items:center; gap:8px; background:#1E293B; padding:8px 12px; border-radius:30px;"><i data-lucide="shield-check" style="width:16px; height:16px; color:#00D4FF;"></i><span style="font-size:13px; font-weight:600;">Owner Admin</span></div>
+  <div style="display:flex;align-items:center;gap:12px;">
+    <span class="small"><span style="width:8px;height:8px;background:#22C55E;border-radius:50%;display:inline-block;"></span> Cloud Connected</span>
+    <button id="logoutBtn" class="btn btn-dark" style="display:none;" onclick="logout()">Logout</button>
   </div>
 </header>
 
-<!-- PAGE TITLE -->
-<div style="padding:28px 28px 0 28px; max-width:1100px; margin:0 auto;">
-  <h1 style="margin:0; font-size:28px; font-weight:800;">Device Control Console</h1>
-  <p style="color:#94A3B8; margin:8px 0 0 0; font-size:14px; line-height:1.6;">Monitor, lock, restart and shut down company-owned workstations from a single secure console. Commands are executed immediately on the target device. No end-user confirmation is required.</p>
-  <div style="margin-top:12px; background:#052E1F; border:1px solid #14532D; border-radius:10px; padding:10px 14px; font-size:12px; color:#86EFAC; display:flex; gap:8px; align-items:center;"><i data-lucide="eye" style="width:14px; height:14px;"></i> LIVE VIEW ONLY - No recording, no storage. When you close Live View, nothing is saved anywhere.</div>
-</div>
-
-<!-- METRICS -->
-<div style="padding:20px 28px; max-width:1100px; margin:0 auto; display:grid; grid-template-columns:repeat(4, 1fr); gap:14px;">
-  <div style="background:#0F172A; border:1px solid #1E293B; border-radius:14px; padding:18px;"><div style="display:flex; justify-content:space-between;"><span style="font-size:12px; color:#94A3B8; font-weight:600; letter-spacing:0.5px;">MANAGED DEVICES</span><i data-lucide="laptop" style="width:18px; height:18px; color:#00D4FF;"></i></div><div style="font-size:30px; font-weight:800; margin-top:10px;" id="totalCount">3</div><div style="font-size:12px; color:#64748B;">Enrolled in Miratech</div></div>
-  <div style="background:#0F172A; border:1px solid #1E293B; border-radius:14px; padding:18px;"><div style="display:flex; justify-content:space-between;"><span style="font-size:12px; color:#94A3B8; font-weight:600;">ONLINE</span><i data-lucide="wifi" style="width:18px; height:18px; color:#22C55E;"></i></div><div style="font-size:30px; font-weight:800; margin-top:10px; color:#22C55E;" id="onlineCount">2</div><div style="font-size:12px; color:#64748B;">Ready to receive commands</div></div>
-  <div style="background:#0F172A; border:1px solid #1E293B; border-radius:14px; padding:18px;"><div style="display:flex; justify-content:space-between;"><span style="font-size:12px; color:#94A3B8; font-weight:600;">ACTIONS TODAY</span><i data-lucide="activity" style="width:18px; height:18px; color:#F59E0B;"></i></div><div style="font-size:30px; font-weight:800; margin-top:10px;" id="actionCount">0</div><div style="font-size:12px; color:#64748B;">Logged in Audit Trail</div></div>
-  <div style="background:#0F172A; border:1px solid #1E293B; border-radius:14px; padding:18px;"><div style="display:flex; justify-content:space-between;"><span style="font-size:12px; color:#94A3B8; font-weight:600;">SECURITY STATUS</span><i data-lucide="shield-check" style="width:18px; height:18px; color:#22C55E;"></i></div><div style="font-size:16px; font-weight:700; margin-top:14px; color:#22C55E;">Protected</div><div style="font-size:12px; color:#64748B;">All policies enforced</div></div>
-</div>
-
-<!-- AUDIT LOG -->
-<div style="padding:0 28px; max-width:1100px; margin:0 auto;">
-  <div style="background:#0F172A; border:1px solid #1E293B; border-radius:14px; padding:16px 18px; display:flex; gap:12px; align-items:flex-start;">
-    <i data-lucide="scroll-text" style="width:18px; height:18px; color:#00D4FF; margin-top:2px;"></i>
-    <div><div style="font-size:13px; font-weight:700;">Audit Trail</div><div id="logBox" style="font-size:13px; color:#94A3B8; margin-top:4px;">Console initialized. Awaiting owner command. All owner actions are logged with timestamp for accountability.</div></div>
-  </div>
-</div>
-
-<!-- DEVICES -->
-<div style="padding:20px 28px 30px 28px; max-width:1100px; margin:0 auto;">
-  <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;"><h2 style="margin:0; font-size:18px; font-weight:700;">Managed Workstations</h2><span style="font-size:12px; color:#94A3B8; display:flex; align-items:center; gap:6px;"><i data-lucide="building-2" style="width:14px; height:14px;"></i> Lagos Operations</span></div>
-
-  <!-- DEVICE 1 -->
-  <div id="card-1" style="background:#0F172A; border:1px solid #1E293B; border-radius:16px; padding:20px; margin-bottom:14px;">
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
-      <div style="display:flex; gap:14px;"><div style="width:48px; height:48px; background:#132A3A; border-radius:12px; display:flex; align-items:center; justify-content:center;"><i data-lucide="laptop" style="width:22px; height:22px; color:#00D4FF;"></i></div><div><div style="font-weight:700; font-size:16px;">MIRATECH-WS-001</div><div style="font-size:13px; color:#94A3B8;">Operations Department • Windows 11 Pro</div><div style="font-size:12px; color:#64748B; margin-top:4px; display:flex; gap:14px;"><span style="display:flex; align-items:center; gap:4px;"><i data-lucide="battery-medium" style="width:13px; height:13px;"></i> 78% Battery</span><span style="display:flex; align-items:center; gap:4px;"><i data-lucide="cpu" style="width:13px; height:13px;"></i> Active</span></div></div></div>
-      <span id="status-1" style="background:#052E1F; color:#22C55E; border:1px solid #14532D; padding:6px 12px; border-radius:20px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px;"><span style="width:7px; height:7px; background:#22C55E; border-radius:50%;"></span> ONLINE</span>
-    </div>
-
-    <!-- LIVE PREVIEW BOX - NEW -->
-    <div id="preview-1" style="display:none; margin-top:16px; background:#000; border:1px solid #1E293B; border-radius:12px; overflow:hidden; position:relative;">
-      <div style="position:absolute; top:10px; left:10px; background:#DC2626; color:white; font-size:11px; font-weight:800; padding:4px 10px; border-radius:20px; display:flex; gap:6px; align-items:center;"><span style="width:7px; height:7px; background:white; border-radius:50%;"></span> LIVE • NOT RECORDING</div>
-      <img id="img-1" style="width:100%; display:block; max-height:320px; object-fit:contain;" />
-      <div style="padding:8px 12px; font-size:12px; color:#94A3B8; display:flex; justify-content:space-between;"><span id="fps-1">Live stream...</span><span>Click Expand for full screen</span></div>
-    </div>
-
-    <div style="display:flex; gap:10px; margin-top:18px; flex-wrap:wrap;">
-      <button onclick="shutdownLaptop(1,'MIRATECH-WS-001')" style="background:#DC2626; color:white; border:none; padding:11px 16px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="power" style="width:15px; height:15px;"></i> Shutdown Now</button>
-      <button onclick="lockLaptop(1,'MIRATECH-WS-001')" style="background:#1E293B; color:white; border:1px solid #334155; padding:11px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="lock" style="width:15px; height:15px;"></i> Lock Device</button>
-      <button onclick="restartLaptop(1,'MIRATECH-WS-001')" style="background:transparent; color:#E6EAF2; border:1px solid #334155; padding:11px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="rotate-cw" style="width:15px; height:15px;"></i> Restart</button>
-      <button id="watchBtn-1" onclick="toggleWatch(1,'MIRATECH-WS-001')" style="background:#00D4FF; color:#000; border:none; padding:11px 16px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="eye" style="width:15px; height:15px;"></i> Watch Live</button>
-      <button onclick="openFullScreen(1,'MIRATECH-WS-001')" style="background:#0F172A; color:white; border:1px solid #334155; padding:11px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="maximize-2" style="width:15px; height:15px;"></i> Expand</button>
+<!-- LOGIN -->
+<section id="loginView" class="wrap" style="max-width:520px;">
+  <div class="card">
+    <h1 style="margin-top:0;">Boss Login</h1>
+    <p class="muted" style="line-height:1.6;">Enter the auto-generated Boss Password from first server setup. Staff laptops join with the Company Code, then wait for your approval here.</p>
+    <label class="small">Boss Password</label>
+    <input id="bossPassword" type="password" placeholder="Enter Boss Password" style="margin:8px 0 14px;">
+    <button class="btn btn-blue" style="width:100%;justify-content:center;" onclick="login()">Login to Console</button>
+    <p id="loginMsg" class="small" style="margin-top:12px;"></p>
+    <div style="background:#020617;border:1px solid #1E293B;border-radius:12px;padding:12px;margin-top:16px;">
+      <div class="small">First setup credentials are generated by the server and shown once in server logs or setup response. Save them securely.</div>
     </div>
   </div>
+</section>
 
-  <!-- DEVICE 2 -->
-  <div id="card-2" style="background:#0F172A; border:1px solid #1E293B; border-radius:16px; padding:20px; margin-bottom:14px;">
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
-      <div style="display:flex; gap:14px;"><div style="width:48px; height:48px; background:#132A3A; border-radius:12px; display:flex; align-items:center; justify-content:center;"><i data-lucide="laptop" style="width:22px; height:22px; color:#00D4FF;"></i></div><div><div style="font-weight:700; font-size:16px;">MIRATECH-WS-002</div><div style="font-size:13px; color:#94A3B8;">Finance Department • Windows 11 Pro</div><div style="font-size:12px; color:#64748B; margin-top:4px; display:flex; gap:14px;"><span style="display:flex; align-items:center; gap:4px;"><i data-lucide="battery-medium" style="width:13px; height:13px;"></i> 64% Battery</span><span style="display:flex; align-items:center; gap:4px;"><i data-lucide="cpu" style="width:13px; height:13px;"></i> Active</span></div></div></div>
-      <span id="status-2" style="background:#052E1F; color:#22C55E; border:1px solid #14532D; padding:6px 12px; border-radius:20px; font-size:12px; font-weight:700; display:flex; align-items:center; gap:6px;"><span style="width:7px; height:7px; background:#22C55E; border-radius:50%;"></span> ONLINE</span>
+<!-- APP -->
+<main id="appView" style="display:none;">
+  <div class="wrap">
+    <h1 style="margin:0;font-size:28px;">Device Control Console</h1>
+    <p class="muted" style="line-height:1.6;">Laptops auto-register with the Company Code. Approve new devices once, then watch and control them from here. Staff devices must show a visible MiraTech monitoring notice.</p>
+
+    <div class="card" style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center;">
+      <div>
+        <div style="font-weight:800;">Company Code for new laptops</div>
+        <div id="companyCode" style="font-size:20px;font-weight:900;color:#00D4FF;margin-top:6px;">Loading...</div>
+        <div class="small">Give this code to staff during Agent installation only.</div>
+      </div>
+      <button class="btn btn-dark" onclick="regenerateCode()">Regenerate Code</button>
     </div>
 
-    <!-- LIVE PREVIEW BOX - NEW -->
-    <div id="preview-2" style="display:none; margin-top:16px; background:#000; border:1px solid #1E293B; border-radius:12px; overflow:hidden; position:relative;">
-      <div style="position:absolute; top:10px; left:10px; background:#DC2626; color:white; font-size:11px; font-weight:800; padding:4px 10px; border-radius:20px; display:flex; gap:6px; align-items:center;"><span style="width:7px; height:7px; background:white; border-radius:50%;"></span> LIVE • NOT RECORDING</div>
-      <img id="img-2" style="width:100%; display:block; max-height:320px; object-fit:contain;" />
-      <div style="padding:8px 12px; font-size:12px; color:#94A3B8; display:flex; justify-content:space-between;"><span id="fps-2">Live stream...</span><span>Click Expand for full screen</span></div>
+    <div class="grid" style="margin:18px 0;">
+      <div class="card"><div class="small">MANAGED DEVICES</div><div id="totalCount" style="font-size:30px;font-weight:800;">0</div></div>
+      <div class="card"><div class="small">ONLINE</div><div id="onlineCount" style="font-size:30px;font-weight:800;color:#22C55E;">0</div></div>
+      <div class="card"><div class="small">PENDING APPROVAL</div><div id="pendingCount" style="font-size:30px;font-weight:800;color:#F59E0B;">0</div></div>
+      <div class="card"><div class="small">ACTIONS TODAY</div><div id="actionCount" style="font-size:30px;font-weight:800;">0</div></div>
     </div>
 
-    <div style="display:flex; gap:10px; margin-top:18px; flex-wrap:wrap;">
-      <button onclick="shutdownLaptop(2,'MIRATECH-WS-002')" style="background:#DC2626; color:white; border:none; padding:11px 16px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="power" style="width:15px; height:15px;"></i> Shutdown Now</button>
-      <button onclick="lockLaptop(2,'MIRATECH-WS-002')" style="background:#1E293B; color:white; border:1px solid #334155; padding:11px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="lock" style="width:15px; height:15px;"></i> Lock Device</button>
-      <button onclick="restartLaptop(2,'MIRATECH-WS-002')" style="background:transparent; color:#E6EAF2; border:1px solid #334155; padding:11px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="rotate-cw" style="width:15px; height:15px;"></i> Restart</button>
-      <button id="watchBtn-2" onclick="toggleWatch(2,'MIRATECH-WS-002')" style="background:#00D4FF; color:#000; border:none; padding:11px 16px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="eye" style="width:15px; height:15px;"></i> Watch Live</button>
-      <button onclick="openFullScreen(2,'MIRATECH-WS-002')" style="background:#0F172A; color:white; border:1px solid #334155; padding:11px 16px; border-radius:10px; font-weight:600; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="maximize-2" style="width:15px; height:15px;"></i> Expand</button>
+    <div class="card">
+      <div style="font-weight:800;">Audit Trail</div>
+      <div id="logBox" class="muted" style="margin-top:6px;font-size:13px;">Console initialized.</div>
     </div>
+
+    <h2>Pending Devices</h2>
+    <div id="pendingList"></div>
+
+    <h2 style="margin-top:28px;">Managed Workstations</h2>
+    <div id="deviceList"></div>
   </div>
+</main>
 
-  <!-- DEVICE 3 -->
-  <div id="card-3" style="background:#0F172A; border:1px solid #1E293B; border-radius:16px; padding:20px;">
-    <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:12px;">
-      <div style="display:flex; gap:14px;"><div style="width:48px; height:48px; background:#1E293B; border-radius:12px; display:flex; align-items:center; justify-content:center;"><i data-lucide="laptop" style="width:22px; height:22px; color:#94A3B8;"></i></div><div><div style="font-weight:700; font-size:16px;">MIRATECH-WS-003</div><div style="font-size:13px; color:#94A3B8;">Remote Workforce • Windows 11 Pro</div><div style="font-size:12px; color:#64748B; margin-top:4px; display:flex; gap:14px;"><span style="display:flex; align-items:center; gap:4px;"><i data-lucide="wifi-off" style="width:13px; height:13px;"></i> Last sync: 2 hours ago</span></div></div></div>
-      <span id="status-3" style="background:#1E293B; color:#94A3B8; border:1px solid #334155; padding:6px 12px; border-radius:20px; font-size:12px; font-weight:700;">OFFLINE</span>
+<!-- FULLSCREEN CONTROL -->
+<div id="liveModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:100;padding:18px;overflow:auto;">
+  <div style="max-width:1150px;margin:0 auto;">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+      <div>
+        <div id="liveModalTitle" style="font-size:20px;font-weight:800;">Remote Control</div>
+        <div class="small">Click inside the screen to control. Keyboard typing is sent while this window is open.</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-dark" onclick="sendSpecialKey('Escape')">Esc</button>
+        <button class="btn btn-dark" onclick="sendSpecialKey('Tab')">Tab</button>
+        <button class="btn btn-dark" onclick="sendSpecialKey('Enter')">Enter</button>
+        <button class="btn btn-red" onclick="closeFullScreen()">Stop Control</button>
+      </div>
     </div>
-    <div style="display:flex; gap:10px; margin-top:18px; flex-wrap:wrap;">
-      <button onclick="queueCommand(3,'MIRATECH-WS-003')" style="background:#00D4FF; color:#000; border:none; padding:11px 16px; border-radius:10px; font-weight:700; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px;"><i data-lucide="send" style="width:15px; height:15px;"></i> Queue Command for Reconnect</button>
+    <div style="background:#000;border:1px solid #334155;border-radius:14px;margin-top:16px;overflow:hidden;">
+      <video id="remoteVideo" autoplay playsinline muted style="display:none;"></video>
+      <img id="remoteImg" class="live" alt="Remote screen" />
     </div>
-  </div>
-
-  <p style="text-align:center; color:#64748B; font-size:12px; margin-top:24px; display:flex; align-items:center; justify-content:center; gap:6px;"><i data-lucide="lock" style="width:12px; height:12px;"></i> Miratech controls company-owned devices only. All commands are executed under owner authority and recorded in the audit trail. Live View is not recorded or stored.</p>
-</div>
-
-<!-- FULLSCREEN LIVE VIEW MODAL - NEW -->
-<div id="liveModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,0.95); z-index:100; padding:20px;">
-  <div style="max-width:1100px; margin:0 auto;">
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <div><div id="liveModalTitle" style="font-size:20px; font-weight:800;">LIVE - MIRATECH-WS-001</div><div style="font-size:12px; color:#FCA5A5; margin-top:4px;">● LIVE • NOT RECORDING • Nothing is being saved</div></div>
-      <button onclick="closeFullScreen()" style="background:#DC2626; color:white; border:none; padding:12px 20px; border-radius:10px; font-weight:700; cursor:pointer;">✕ Stop Watching</button>
+    <div class="card" style="margin-top:12px;">
+      <div class="small">Type text to send to remote laptop</div>
+      <div style="display:flex;gap:8px;margin-top:8px;">
+        <input id="typeBox" placeholder="Type here, then press Send Text">
+        <button class="btn btn-blue" onclick="sendTypedText()">Send Text</button>
+      </div>
     </div>
-    <div style="background:#000; border:1px solid #334155; border-radius:14px; margin-top:16px; overflow:hidden;">
-      <img id="liveModalImg" style="width:100%; display:block; max-height:78vh; object-fit:contain;" />
-    </div>
-    <p style="text-align:center; color:#94A3B8; font-size:12px; margin-top:12px;">Live View only. When you click Stop Watching, the stream ends and nothing is stored.</p>
   </div>
 </div>
 
 <script>
 lucide.createIcons();
-let actions = 0;
-function log(msg){
-  document.getElementById('logBox').innerHTML = msg + " • " + new Date().toLocaleString();
-}
-function updateCounts(){
-  let online = 0;
-  for(let i=1;i<=3;i++){ if(document.getElementById('status-'+i).innerText.includes('ONLINE')) online++; }
-  document.getElementById('onlineCount').innerText = online;
-}
-function shutdownLaptop(id, name){
-  if(!confirm("Confirm Owner Action\n\nShutdown " + name + " immediately?\nThis action cannot be cancelled by the device user.")) return;
-  actions++;
-  document.getElementById('actionCount').innerText = actions;
-  document.getElementById('status-'+id).innerHTML = "SHUTDOWN";
-  document.getElementById('status-'+id).style.background = "#450A0A";
-  document.getElementById('status-'+id).style.color = "#FCA5A5";
-  document.getElementById('status-'+id).style.border = "1px solid #7F1D1D";
-  log("Owner Action: " + name + " — SHUTDOWN executed by Owner Admin");
-  updateCounts();
-  alert(name + " — Shutdown command dispatched. Device will power off immediately.");
-}
-function lockLaptop(id, name){
-  actions++; document.getElementById('actionCount').innerText = actions;
-  document.getElementById('status-'+id).innerHTML = "LOCKED";
-  document.getElementById('status-'+id).style.background = "#422006";
-  document.getElementById('status-'+id).style.color = "#FDBA74";
-  log("Owner Action: " + name + " — LOCK executed by Owner Admin");
-  alert(name + " — Lock command dispatched.");
-}
-function restartLaptop(id, name){
-  actions++; document.getElementById('actionCount').innerText = actions;
-  log("Owner Action: " + name + " — RESTART executed by Owner Admin");
-  alert(name + " — Restart command dispatched.");
-}
-function queueCommand(id, name){
-  log("Queued: Command for " + name + " will execute automatically on reconnect");
-  alert(name + " is offline. Command queued and will execute on reconnect.");
-}
 
-// ===== LIVE VIEW - NO RECORDING, NO STORAGE =====
 const socket = io();
-socket.emit('admin-join');
-let watchingMap = {}; // 1 -> true/false
-let currentFullId = null;
-let frameCount = {1:0, 2:0};
+let bossToken = localStorage.getItem('miratechBossToken') || '';
+let devices = [];
+let pendingDevices = [];
+let actions = 0;
+let activeDeviceId = null;
+let watching = {};
+let peer = null;
+let dataChannel = null;
 
-function toggleWatch(id, name){
-  const isWatching = !!watchingMap[id];
-  if(isWatching){
-    // STOP
-    watchingMap[id] = false;
-    document.getElementById('preview-'+id).style.display = 'none';
-    document.getElementById('watchBtn-'+id).innerHTML = '👁 Watch Live';
-    document.getElementById('watchBtn-'+id).style.background = '#00D4FF';
-    socket.emit('watch-stop', 'WS-00'+id);
-    log('Live View stopped for ' + name + ' - Stream ended, nothing saved');
+function log(msg){
+  document.getElementById('logBox').textContent = msg + ' • ' + new Date().toLocaleString();
+}
+function esc(s){
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function setLoggedIn(on){
+  document.getElementById('loginView').style.display = on ? 'none' : 'block';
+  document.getElementById('appView').style.display = on ? 'block' : 'none';
+  document.getElementById('logoutBtn').style.display = on ? 'inline-flex' : 'none';
+  if(on) socket.emit('boss-auth', { token: bossToken });
+}
+function login(){
+  const password = document.getElementById('bossPassword').value.trim();
+  if(!password){ document.getElementById('loginMsg').textContent = 'Enter the Boss Password.'; return; }
+  socket.emit('boss-login', { password });
+}
+function logout(){
+  localStorage.removeItem('miratechBossToken');
+  bossToken = '';
+  setLoggedIn(false);
+}
+socket.on('boss-login-result', (res) => {
+  if(res && res.ok){
+    bossToken = res.token;
+    localStorage.setItem('miratechBossToken', bossToken);
+    setLoggedIn(true);
+    log('Boss login successful');
   } else {
-    // START - stop other one first so we don't overload
-    for(let other in watchingMap){ if(watchingMap[other] && other != id) toggleWatch(other, 'MIRATECH-WS-00'+other); }
-    watchingMap[id] = true;
-    document.getElementById('preview-'+id).style.display = 'block';
-    document.getElementById('watchBtn-'+id).innerHTML = '⏹ Stop Watching';
-    document.getElementById('watchBtn-'+id).style.background = '#DC2626';
-    document.getElementById('watchBtn-'+id).style.color = 'white';
-    socket.emit('watch-start', 'WS-00'+id);
-    log('Live View started for ' + name + ' - LIVE ONLY, NOT RECORDING');
+    document.getElementById('loginMsg').textContent = (res && res.message) || 'Login failed.';
+  }
+});
+socket.on('setup-info', (info) => {
+  if(info && info.companyCode) document.getElementById('companyCode').textContent = info.companyCode;
+});
+function regenerateCode(){
+  if(!confirm('Regenerate Company Code? Old code will stop working for new laptops.')) return;
+  socket.emit('regenerate-company-code', { token: bossToken });
+}
+socket.on('company-code-updated', (info) => {
+  document.getElementById('companyCode').textContent = info.companyCode;
+  log('Company Code regenerated');
+});
+
+socket.on('devices-list', (list) => {
+  devices = Array.isArray(list) ? list : [];
+  renderDevices();
+});
+socket.on('pending-devices', (list) => {
+  pendingDevices = Array.isArray(list) ? list : [];
+  renderPending();
+});
+socket.on('device-updated', () => socket.emit('request-devices', { token: bossToken }));
+socket.on('command-result', (res) => {
+  log((res && res.message) || 'Command sent');
+});
+
+function updateCounts(){
+  document.getElementById('totalCount').textContent = devices.length;
+  document.getElementById('onlineCount').textContent = devices.filter(d => d.online).length;
+  document.getElementById('pendingCount').textContent = pendingDevices.length;
+  document.getElementById('actionCount').textContent = actions;
+}
+function renderPending(){
+  const box = document.getElementById('pendingList');
+  updateCounts();
+  if(!pendingDevices.length){
+    box.innerHTML = '<div class="card muted">No pending devices. New laptops will appear here after staff enter the Company Code.</div>';
+    return;
+  }
+  box.innerHTML = pendingDevices.map(d => `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:800;font-size:16px;">${esc(d.staffName || 'Unknown Staff')}</div>
+          <div class="muted" style="font-size:13px;">${esc(d.hostname || 'Windows Laptop')} • ${esc(d.os || 'Windows')}</div>
+          <div class="small" style="margin-top:4px;">Device ID: ${esc(d.deviceId)} • Requested: ${esc(d.requestedAt || '')}</div>
+        </div>
+        <span class="badge pending">PENDING</span>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
+        <button class="btn btn-green" onclick="approveDevice('${esc(d.deviceId)}')">Approve Device</button>
+        <button class="btn btn-red" onclick="rejectDevice('${esc(d.deviceId)}')">Reject</button>
+      </div>
+    </div>`).join('');
+}
+function approveDevice(deviceId){
+  socket.emit('approve-device', { token: bossToken, deviceId });
+  log('Device approved: ' + deviceId);
+}
+function rejectDevice(deviceId){
+  if(!confirm('Reject this device?')) return;
+  socket.emit('reject-device', { token: bossToken, deviceId });
+  log('Device rejected: ' + deviceId);
+}
+function renderDevices(){
+  const box = document.getElementById('deviceList');
+  updateCounts();
+  if(!devices.length){
+    box.innerHTML = '<div class="card muted">No approved devices yet. Install the MiraTech Agent on a staff laptop and approve it above.</div>';
+    return;
+  }
+  box.innerHTML = devices.map(d => {
+    const online = !!d.online;
+    const id = esc(d.deviceId);
+    return `
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div>
+          <div style="font-weight:800;font-size:16px;">${esc(d.staffName || d.hostname || 'Staff Laptop')}</div>
+          <div class="muted" style="font-size:13px;">${esc(d.hostname || '')} • ${esc(d.os || 'Windows')}</div>
+          <div class="small" style="margin-top:4px;">Last seen: ${esc(d.lastSeen || 'Now')} • Battery: ${esc(d.battery ?? 'N/A')}% • Network: ${esc(d.network || 'Connected')}</div>
+        </div>
+        <span class="badge ${online ? 'online' : 'offline'}">${online ? 'ONLINE' : 'OFFLINE'}</span>
+      </div>
+      <div id="preview-${id}" style="display:none;margin-top:16px;background:#000;border:1px solid #1E293B;border-radius:12px;overflow:hidden;">
+        <img id="img-${id}" class="live" alt="Live screen">
+        <div class="small" style="padding:8px 12px;" id="fps-${id}">Connecting live view...</div>
+      </div>
+      <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;">
+        <button class="btn btn-blue" ${online ? '' : 'disabled'} onclick="openControl('${id}')">Control</button>
+        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="toggleWatch('${id}')">Watch Live</button>
+        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','lock')">Lock</button>
+        <button class="btn btn-ghost" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','restart')">Restart</button>
+        <button class="btn btn-red" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','shutdown')">Shutdown</button>
+        <button class="btn btn-ghost" onclick="removeDevice('${id}')">Remove</button>
+      </div>
+    </div>`;
+  }).join('');
+  lucide.createIcons();
+}
+function sendCommand(deviceId, command){
+  const labels = { lock:'Lock', restart:'Restart', shutdown:'Shutdown' };
+  if(command !== 'lock' && !confirm(labels[command] + ' this laptop now?')) return;
+  actions++;
+  updateCounts();
+  socket.emit('device-command', { token: bossToken, deviceId, command });
+  log(labels[command] + ' command sent to ' + deviceId);
+}
+function removeDevice(deviceId){
+  if(!confirm('Remove this device from MiraTech?')) return;
+  socket.emit('remove-device', { token: bossToken, deviceId });
+}
+function toggleWatch(deviceId){
+  const box = document.getElementById('preview-' + deviceId);
+  const isOn = !!watching[deviceId];
+  if(isOn){
+    watching[deviceId] = false;
+    if(box) box.style.display = 'none';
+    socket.emit('watch-stop', { token: bossToken, deviceId });
+    log('Live view stopped for ' + deviceId);
+  } else {
+    watching[deviceId] = true;
+    if(box) box.style.display = 'block';
+    socket.emit('watch-start', { token: bossToken, deviceId });
+    log('Live view started for ' + deviceId);
   }
 }
-
-function openFullScreen(id, name){
-  if(!watchingMap[id]) toggleWatch(id, name);
-  currentFullId = id;
-  document.getElementById('liveModalTitle').innerText = 'LIVE - ' + name + ' (Not Recording)';
+async function openControl(deviceId){
+  activeDeviceId = deviceId;
+  document.getElementById('liveModalTitle').textContent = 'Remote Control: ' + deviceId;
   document.getElementById('liveModal').style.display = 'block';
-  document.getElementById('liveModalImg').src = document.getElementById('img-'+id).src || '';
+  socket.emit('control-start', { token: bossToken, deviceId });
+  log('Remote control started for ' + deviceId);
 }
 function closeFullScreen(){
+  if(activeDeviceId) socket.emit('control-stop', { token: bossToken, deviceId: activeDeviceId });
+  activeDeviceId = null;
   document.getElementById('liveModal').style.display = 'none';
-  currentFullId = null;
+  if(peer){ peer.close(); peer = null; }
+}
+function sendControl(payload){
+  if(!activeDeviceId) return;
+  if(dataChannel && dataChannel.readyState === 'open'){
+    dataChannel.send(JSON.stringify(payload));
+  } else {
+    socket.emit('remote-input', { token: bossToken, deviceId: activeDeviceId, input: payload });
+  }
+}
+function bindRemoteInput(el){
+  el.addEventListener('mousemove', (e) => {
+    const r = el.getBoundingClientRect();
+    sendControl({ type:'mouse-move', x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height });
+  });
+  el.addEventListener('mousedown', (e) => {
+    const r = el.getBoundingClientRect();
+    sendControl({ type:'mouse-down', button:e.button, x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height });
+  });
+  el.addEventListener('mouseup', (e) => {
+    const r = el.getBoundingClientRect();
+    sendControl({ type:'mouse-up', button:e.button, x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height });
+  });
+  el.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    sendControl({ type:'mouse-wheel', deltaY:e.deltaY });
+  }, { passive:false });
+}
+bindRemoteInput(document.getElementById('remoteImg'));
+bindRemoteInput(document.getElementById('remoteVideo'));
+document.addEventListener('keydown', (e) => {
+  if(!activeDeviceId) return;
+  if(document.activeElement && document.activeElement.id === 'typeBox') return;
+  sendControl({ type:'key-down', key:e.key, code:e.code, ctrl:e.ctrlKey, alt:e.altKey, shift:e.shiftKey, meta:e.metaKey });
+});
+document.addEventListener('keyup', (e) => {
+  if(!activeDeviceId) return;
+  if(document.activeElement && document.activeElement.id === 'typeBox') return;
+  sendControl({ type:'key-up', key:e.key, code:e.code });
+});
+function sendSpecialKey(key){
+  sendControl({ type:'key-tap', key });
+}
+function sendTypedText(){
+  const text = document.getElementById('typeBox').value;
+  if(!text) return;
+  sendControl({ type:'type-text', text });
+  document.getElementById('typeBox').value = '';
 }
 
-// Receive live frames - we only show them, we NEVER save them
+// Compatibility with your current JPEG live-frame stream
 socket.on('live-frame', (data) => {
-  // data = { id: 'WS-001', frame: 'data:image/jpeg...' }
-  const num = data.id.replace('WS-00','').replace('WS-0','');
-  const id = parseInt(num);
-  if(watchingMap[id]){
-    const imgEl = document.getElementById('img-'+id);
-    if(imgEl) imgEl.src = data.frame;
-    if(currentFullId === id){
-      document.getElementById('liveModalImg').src = data.frame;
-    }
-    frameCount[id]++;
-    const fpsEl = document.getElementById('fps-'+id);
-    if(fpsEl) fpsEl.innerText = 'LIVE • ' + frameCount[id] + ' frames received • Not saved';
+  if(!data || !data.deviceId) return;
+  const img = document.getElementById('img-' + data.deviceId);
+  if(img && watching[data.deviceId]) img.src = data.frame;
+  if(activeDeviceId === data.deviceId){
+    document.getElementById('remoteImg').src = data.frame;
+    document.getElementById('remoteImg').style.display = 'block';
+    document.getElementById('remoteVideo').style.display = 'none';
   }
+  const fps = document.getElementById('fps-' + data.deviceId);
+  if(fps) fps.textContent = 'LIVE • ' + new Date().toLocaleTimeString();
 });
 
-// If agent goes offline, auto stop its preview
-socket.on('agents-list', (agents) => {
-  // Update online count from real server if available
-  // Keep your demo counts as fallback if server has no agents yet
-  if(agents && agents.length > 0){
-    document.getElementById('totalCount').innerText = agents.length;
-  }
+// WebRTC signaling for the new Windows Agent
+socket.on('webrtc-offer', async (data) => {
+  if(!data || data.deviceId !== activeDeviceId) return;
+  peer = new RTCPeerConnection({ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] });
+  peer.ontrack = (event) => {
+    const video = document.getElementById('remoteVideo');
+    video.srcObject = event.streams[0];
+    video.style.display = 'block';
+    document.getElementById('remoteImg').style.display = 'none';
+  };
+  peer.ondatachannel = (event) => { dataChannel = event.channel; };
+  peer.onicecandidate = (event) => {
+    if(event.candidate) socket.emit('webrtc-ice', { token: bossToken, deviceId: activeDeviceId, candidate: event.candidate });
+  };
+  await peer.setRemoteDescription(new RTCSessionDescription(data.offer));
+  const answer = await peer.createAnswer();
+  await peer.setLocalDescription(answer);
+  socket.emit('webrtc-answer', { token: bossToken, deviceId: activeDeviceId, answer });
 });
+socket.on('webrtc-ice', async (data) => {
+  if(peer && data && data.candidate) await peer.addIceCandidate(new RTCIceCandidate(data.candidate));
+});
+
+if(bossToken) setLoggedIn(true);
 </script>
 </body>
 </html>
