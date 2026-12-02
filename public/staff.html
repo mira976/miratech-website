@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>MiraTech Staff</title>
+  <script src="/socket.io/socket.io.js"></script>
+</head>
+<body style="font-family:Arial; text-align:center; padding:30px;">
+  <h2>MIRATECH Staff Screen Share</h2>
+  <input id="name" placeholder="Enter PC Name e.g. Staff 1" style="padding:10px; width:250px;">
+  <br><br>
+  <button onclick="start()" style="padding:12px 25px; background:blue; color:white; border:none; cursor:pointer;">Start Sharing Screen</button>
+  <p id="status"></p>
+  <video id="vid" autoplay style="display:none;"></video>
+  <canvas id="can" style="display:none;"></canvas>
+
+<script>
+const socket = io();
+async function start(){
+  const name = document.getElementById('name').value || "Unknown PC";
+  const stream = await navigator.mediaDevices.getDisplayMedia({video:true});
+  const vid = document.getElementById('vid');
+  vid.srcObject = stream;
+  socket.emit('staff-join', {pc_name: name});
+  document.getElementById('status').innerText = "Connected as " + name + ". Sharing...";
+  const can = document.getElementById('can');
+  const ctx = can.getContext('2d');
+  setInterval(()=>{
+    if(vid.videoWidth){
+      can.width = 960; can.height = 540;
+      ctx.drawImage(vid,0,0,960,540);
+      socket.emit('screen', can.toDataURL('image/jpeg',0.5));
+    }
+  }, 500);
+}
+</script>
+</body>
+</html>
