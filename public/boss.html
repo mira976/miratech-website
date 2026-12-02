@@ -2,123 +2,181 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>MIRATECH | Remote Control Console v2</title>
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MIRATECH | Boss Dashboard 2026</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <script src="https://unpkg.com/lucide@latest"></script>
 <script src="/socket.io/socket.io.js"></script>
 <style>
-  *{box-sizing:border-box}
-  body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:#070B14;color:#E6EAF2}
-  header{background:#0B1120;border-bottom:1px solid #1E293B;padding:0 20px;height:68px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10}
-  .wrap{max-width:1150px;margin:0 auto;padding:24px 20px}
-  .card{background:#0F172A;border:1px solid #1E293B;border-radius:16px;padding:20px;margin-bottom:14px}
-  .btn{border:none;padding:11px 16px;border-radius:10px;font-weight:700;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{
+    --bg:#050814;--panel:#0B1120;--panel2:#0F172A;--line:#1E293B;--text:#E6EAF2;--muted:#94A3B8;
+    --cyan:#00D4FF;--green:#22C55E;--red:#EF4444;--amber:#F59E0B;--blue:#2563EB;
+  }
+  body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:radial-gradient(circle at top left,#0B2A4A 0,#050814 42%,#030712 100%);color:var(--text);min-height:100vh}
+  header{position:sticky;top:0;z-index:20;background:rgba(11,17,32,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:12px;min-width:0}
+  .logo{width:44px;height:44px;background:linear-gradient(135deg,var(--cyan),#0077FF);border-radius:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(0,212,255,.35);flex:0 0 auto}
+  .logo svg{width:24px;height:24px;color:#001018}
+  .brand-title{font-size:20px;font-weight:900;letter-spacing:1.6px;line-height:1}
+  .brand-title span{color:var(--cyan)}
+  .brand-sub{font-size:11px;color:var(--muted);letter-spacing:1px;margin-top:4px}
+  .wrap{max-width:1180px;margin:0 auto;padding:22px 18px 90px}
+  .card{background:linear-gradient(180deg,rgba(15,23,42,.96),rgba(11,17,32,.96));border:1px solid var(--line);border-radius:18px;padding:18px;margin-bottom:14px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+  .hero{display:grid;grid-template-columns:1.4fr .8fr;gap:14px}
+  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:16px 0}
+  .stat-num{font-size:32px;font-weight:900;margin-top:6px}
+  .small{font-size:12px;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .btn{border:none;padding:12px 15px;border-radius:12px;font-weight:800;font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px}
+  .btn svg{width:17px;height:17px}
   .btn:disabled{opacity:.45;cursor:not-allowed}
-  .btn-red{background:#DC2626;color:#fff}
-  .btn-blue{background:#00D4FF;color:#000}
-  .btn-dark{background:#1E293B;color:#fff;border:1px solid #334155}
-  .btn-ghost{background:transparent;color:#E6EAF2;border:1px solid #334155}
+  .btn-cyan{background:var(--cyan);color:#001018}
+  .btn-blue{background:var(--blue);color:#fff}
   .btn-green{background:#16A34A;color:#fff}
-  .badge{padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:6px}
-  .online{background:#052E1F;color:#22C55E;border:1px solid #14532D}
+  .btn-red{background:var(--red);color:#fff}
+  .btn-dark{background:#1E293B;color:#fff;border:1px solid #334155}
+  .btn-ghost{background:transparent;color:var(--text);border:1px solid #334155}
+  .badge{padding:7px 11px;border-radius:999px;font-size:11px;font-weight:900;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .badge svg{width:13px;height:13px}
+  .online{background:#052E1F;color:var(--green);border:1px solid #14532D}
   .offline{background:#1E293B;color:#94A3B8;border:1px solid #334155}
   .pending{background:#422006;color:#FDBA74;border:1px solid #92400E}
-  input{width:100%;background:#020617;border:1px solid #334155;color:#fff;border-radius:10px;padding:13px 14px;font-size:15px;outline:none}
-  .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
-  @media(max-width:800px){.grid{grid-template-columns:repeat(2,1fr)}}
-  video,img.live{width:100%;display:block;max-height:520px;object-fit:contain;background:#000;cursor:crosshair}
-  .small{font-size:12px;color:#94A3B8}
-  .muted{color:#94A3B8}
+  input{width:100%;background:#020617;border:1px solid #334155;color:#fff;border-radius:12px;padding:14px;font-size:16px;outline:none}
+  input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,212,255,.15)}
+  .device-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  .actions{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin-top:16px}
+  .preview{display:none;margin-top:16px;background:#000;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .preview img{width:100%;display:block;aspect-ratio:16/9;object-fit:contain;background:#000}
+  .preview-bar{padding:10px 12px;display:flex;justify-content:space-between;gap:10px;align-items:center;background:#020617}
+  .code{font-size:21px;font-weight:950;color:var(--cyan);letter-spacing:.4px;word-break:break-all}
+  .login-box{max-width:520px;margin:30px auto}
+  .section-title{display:flex;align-items:center;gap:9px;font-size:20px;font-weight:900;margin:26px 0 12px}
+  .section-title svg{width:21px;height:21px;color:var(--cyan)}
+  .viewer{display:none;position:fixed;inset:0;background:#000;z-index:100}
+  .viewer.active{display:flex;flex-direction:column}
+  .viewer-top{background:rgba(2,6,23,.94);border-bottom:1px solid var(--line);padding:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+  .viewer-stage{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;position:relative}
+  .viewer-stage img,.viewer-stage video{width:100%;height:100%;object-fit:contain;background:#000}
+  .viewer-bottom{background:rgba(2,6,23,.96);border-top:1px solid var(--line);padding:12px}
+  .viewer-controls{display:flex;gap:8px;flex-wrap:wrap}
+  .type-row{display:flex;gap:8px;margin-top:10px}
+  .live-dot{width:9px;height:9px;border-radius:50%;background:var(--amber);display:inline-block}
+  .live-dot.on{background:var(--green);box-shadow:0 0 12px rgba(34,197,94,.8)}
+  @media(max-width:850px){
+    .hero{grid-template-columns:1fr}
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .actions{grid-template-columns:repeat(2,1fr)}
+    .wrap{padding:16px 12px 80px}
+    header{padding:12px}
+    .brand-title{font-size:17px}
+    .stat-num{font-size:26px}
+    .viewer-controls .btn{flex:1}
+    .type-row{flex-direction:column}
+  }
+  @media(max-width:430px){
+    .grid{grid-template-columns:1fr 1fr}
+    .actions{grid-template-columns:1fr 1fr}
+    .btn{padding:12px 10px;font-size:12px}
+    .card{padding:15px;border-radius:16px}
+  }
 </style>
 </head>
 <body>
 
 <header>
-  <div style="display:flex;align-items:center;gap:14px;">
-    <div style="width:40px;height:40px;background:#00D4FF;border-radius:10px;display:flex;align-items:center;justify-content:center;"><i data-lucide="monitor-cog" style="width:22px;height:22px;color:#000;"></i></div>
+  <div class="brand">
+    <div class="logo"><i data-lucide="monitor-cog"></i></div>
     <div>
-      <div style="font-size:20px;font-weight:800;letter-spacing:1.5px;line-height:1;">MIRA<span style="color:#00D4FF;">TECH</span></div>
-      <div style="font-size:11px;color:#94A3B8;">REMOTE CONTROL v2</div>
+      <div class="brand-title">MIRA<span>TECH</span></div>
+      <div class="brand-sub">BOSS DASHBOARD 2026</div>
     </div>
   </div>
-  <div style="display:flex;align-items:center;gap:12px;">
-    <span class="small"><span id="connDot" style="width:8px;height:8px;background:#F59E0B;border-radius:50%;display:inline-block;"></span> <span id="connText">Connecting...</span></span>
-    <button id="logoutBtn" class="btn btn-dark" style="display:none;" onclick="logout()">Logout</button>
+  <div style="display:flex;align-items:center;gap:10px;">
+    <span class="small"><span id="connDot" class="live-dot"></span> <span id="connText">Connecting</span></span>
+    <button id="logoutBtn" class="btn btn-dark" style="display:none;" onclick="logout()"><i data-lucide="log-out"></i> Logout</button>
   </div>
 </header>
 
-<section id="loginView" class="wrap" style="max-width:520px;">
-  <div class="card">
-    <h1 style="margin-top:0;">Boss Login</h1>
-    <p class="muted" style="line-height:1.6;">Enter your Boss Password. Staff computers register with the Company Code, then wait for your approval here.</p>
+<section id="loginView" class="wrap">
+  <div class="card login-box">
+    <div style="display:flex;gap:12px;align-items:center;">
+      <div class="logo"><i data-lucide="shield-check"></i></div>
+      <div>
+        <h1 style="margin:0;font-size:26px;">Boss Login</h1>
+        <div class="small">Secure MiraTech control console</div>
+      </div>
+    </div>
+    <p class="muted" style="line-height:1.6;">Enter your Boss Password to manage staff computers, approve devices, and view screens fullscreen.</p>
     <label class="small">Boss Password</label>
     <input id="bossPassword" type="password" placeholder="Enter Boss Password" style="margin:8px 0 14px;">
-    <button class="btn btn-blue" style="width:100%;justify-content:center;" onclick="login()">Login to Console</button>
+    <button class="btn btn-cyan" style="width:100%;" onclick="login()"><i data-lucide="lock-keyhole"></i> Login to Console</button>
     <p id="loginMsg" class="small" style="margin-top:12px;"></p>
-    <div style="background:#020617;border:1px solid #1E293B;border-radius:12px;padding:12px;margin-top:16px;">
-      <div class="small">Company Code: <b style="color:#00D4FF;">MIRA-VKLQ-VJ5A-MXZV</b></div>
+    <div style="background:#020617;border:1px solid var(--line);border-radius:14px;padding:13px;margin-top:16px;">
+      <div class="small">Company Code</div>
+      <div class="code">MIRA-VKLQ-VJ5A-MXZV</div>
     </div>
   </div>
 </section>
 
 <main id="appView" style="display:none;">
   <div class="wrap">
-    <h1 style="margin:0;font-size:28px;">Device Control Console</h1>
-    <p class="muted" style="line-height:1.6;">Staff open the Staff page, register their computer, and wait for approval. Approve them once, then use Watch Live to view their screen. Full mouse and keyboard control requires the Windows Agent.</p>
-
-    <div class="card" style="display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap;align-items:center;">
-      <div>
-        <div style="font-weight:800;">Company Code for staff computers</div>
-        <div id="companyCode" style="font-size:20px;font-weight:900;color:#00D4FF;margin-top:6px;">MIRA-VKLQ-VJ5A-MXZV</div>
-        <div class="small">Staff link: https://miratech-website.onrender.com/staff.html</div>
+    <div class="hero">
+      <div class="card">
+        <div class="badge online"><i data-lucide="sparkles"></i> PREMIUM CONSOLE</div>
+        <h1 style="margin:14px 0 8px;font-size:30px;">Device Control Center</h1>
+        <p class="muted" style="line-height:1.6;margin:0;">Approve staff computers, watch live screens in fullscreen, send messages, and manage workstations from phone or computer.</p>
       </div>
-      <button class="btn btn-dark" onclick="copyStaffLink()">Copy Staff Link</button>
+      <div class="card">
+        <div class="small">STAFF LINK</div>
+        <div style="font-weight:800;margin:8px 0;word-break:break-all;">https://miratech-website.onrender.com/staff.html</div>
+        <button class="btn btn-dark" onclick="copyStaffLink()"><i data-lucide="copy"></i> Copy Staff Link</button>
+        <div class="small" style="margin-top:12px;">Company Code</div>
+        <div id="companyCode" class="code">MIRA-VKLQ-VJ5A-MXZV</div>
+      </div>
     </div>
 
-    <div class="grid" style="margin:18px 0;">
-      <div class="card"><div class="small">MANAGED DEVICES</div><div id="totalCount" style="font-size:30px;font-weight:800;">0</div></div>
-      <div class="card"><div class="small">ONLINE</div><div id="onlineCount" style="font-size:30px;font-weight:800;color:#22C55E;">0</div></div>
-      <div class="card"><div class="small">PENDING APPROVAL</div><div id="pendingCount" style="font-size:30px;font-weight:800;color:#F59E0B;">0</div></div>
-      <div class="card"><div class="small">ACTIONS TODAY</div><div id="actionCount" style="font-size:30px;font-weight:800;">0</div></div>
+    <div class="grid">
+      <div class="card"><div class="small">MANAGED DEVICES</div><div id="totalCount" class="stat-num">0</div></div>
+      <div class="card"><div class="small">ONLINE</div><div id="onlineCount" class="stat-num" style="color:var(--green);">0</div></div>
+      <div class="card"><div class="small">PENDING</div><div id="pendingCount" class="stat-num" style="color:var(--amber);">0</div></div>
+      <div class="card"><div class="small">ACTIONS</div><div id="actionCount" class="stat-num">0</div></div>
     </div>
 
     <div class="card">
-      <div style="font-weight:800;">Audit Trail</div>
-      <div id="logBox" class="muted" style="margin-top:6px;font-size:13px;">Console initialized.</div>
+      <div style="display:flex;gap:9px;align-items:center;font-weight:900;"><i data-lucide="activity"></i> Live Activity</div>
+      <div id="logBox" class="muted" style="margin-top:8px;font-size:13px;">Console initialized.</div>
     </div>
 
-    <h2>Pending Devices</h2>
+    <div class="section-title"><i data-lucide="user-check"></i> Pending Devices</div>
     <div id="pendingList"></div>
 
-    <h2 style="margin-top:28px;">Managed Workstations</h2>
+    <div class="section-title"><i data-lucide="monitor"></i> Managed Workstations</div>
     <div id="deviceList"></div>
   </div>
 </main>
 
-<div id="liveModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.96);z-index:100;padding:18px;overflow:auto;">
-  <div style="max-width:1150px;margin:0 auto;">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
-      <div>
-        <div id="liveModalTitle" style="font-size:20px;font-weight:800;">Remote Control</div>
-        <div class="small">Browser Staff page is view-only. Mouse and keyboard control works with the Windows Agent.</div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-dark" onclick="sendSpecialKey('Escape')">Esc</button>
-        <button class="btn btn-dark" onclick="sendSpecialKey('Tab')">Tab</button>
-        <button class="btn btn-dark" onclick="sendSpecialKey('Enter')">Enter</button>
-        <button class="btn btn-red" onclick="closeFullScreen()">Stop Control</button>
-      </div>
+<div id="viewer" class="viewer">
+  <div class="viewer-top">
+    <div>
+      <div id="viewerTitle" style="font-weight:950;font-size:18px;">Staff Screen</div>
+      <div class="small" id="viewerSub">Waiting for live screen...</div>
     </div>
-    <div style="background:#000;border:1px solid #334155;border-radius:14px;margin-top:16px;overflow:hidden;">
-      <video id="remoteVideo" autoplay playsinline muted style="display:none;"></video>
-      <img id="remoteImg" class="live" alt="Remote screen" />
+    <div class="viewer-controls">
+      <button class="btn btn-dark" onclick="toggleFullscreen()"><i data-lucide="maximize"></i> Fullscreen</button>
+      <button class="btn btn-dark" onclick="sendSpecialKey('Escape')">Esc</button>
+      <button class="btn btn-dark" onclick="sendSpecialKey('Enter')">Enter</button>
+      <button class="btn btn-red" onclick="closeViewer()"><i data-lucide="x"></i> Close</button>
     </div>
-    <div class="card" style="margin-top:12px;">
-      <div class="small">Type text to send to remote laptop, Agent only</div>
-      <div style="display:flex;gap:8px;margin-top:8px;">
-        <input id="typeBox" placeholder="Type here, then press Send Text">
-        <button class="btn btn-blue" onclick="sendTypedText()">Send Text</button>
-      </div>
+  </div>
+  <div class="viewer-stage" id="viewerStage">
+    <video id="remoteVideo" autoplay playsinline muted style="display:none;"></video>
+    <img id="remoteImg" alt="Remote screen">
+  </div>
+  <div class="viewer-bottom">
+    <div class="small">Browser Staff page is view-only. Full control works with the Windows Agent. Tap Fullscreen for best mobile view.</div>
+    <div class="type-row">
+      <input id="typeBox" placeholder="Type text to send to Agent">
+      <button class="btn btn-cyan" onclick="sendTypedText()"><i data-lucide="send"></i> Send Text</button>
     </div>
   </div>
 </div>
@@ -134,20 +192,20 @@ let devices = [];
 let pendingDevices = [];
 let actions = 0;
 let activeDeviceId = null;
+let activeMode = 'watch';
 let watching = {};
 let peer = null;
 let dataChannel = null;
 
-function log(msg){
-  document.getElementById('logBox').textContent = msg + ' • ' + new Date().toLocaleString();
-}
-function esc(s){
-  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-}
+function refreshIcons(){ if(window.lucide) lucide.createIcons(); }
+function log(msg){ document.getElementById('logBox').textContent = msg + ' • ' + new Date().toLocaleString(); }
+function esc(s){ return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
 function setLoggedIn(on){
   document.getElementById('loginView').style.display = on ? 'none' : 'block';
   document.getElementById('appView').style.display = on ? 'block' : 'none';
   document.getElementById('logoutBtn').style.display = on ? 'inline-flex' : 'none';
+  refreshIcons();
   if(on){
     socket.emit('boss-auth', { token: bossToken });
     socket.emit('request-devices', { token: bossToken });
@@ -162,62 +220,47 @@ function login(){
 function logout(){
   localStorage.removeItem('miratechBossToken');
   bossToken = '';
+  closeViewer();
   setLoggedIn(false);
 }
 function copyStaffLink(){
   navigator.clipboard.writeText(STAFF_LINK);
   log('Staff link copied');
 }
-
-document.getElementById('bossPassword').addEventListener('keydown', (e) => {
-  if(e.key === 'Enter') login();
-});
+document.getElementById('bossPassword').addEventListener('keydown', e => { if(e.key === 'Enter') login(); });
 
 socket.on('connect', () => {
-  document.getElementById('connDot').style.background = '#22C55E';
-  document.getElementById('connText').textContent = 'Cloud Connected';
+  document.getElementById('connDot').classList.add('on');
+  document.getElementById('connText').textContent = 'Connected';
   if(bossToken) setLoggedIn(true);
 });
 socket.on('disconnect', () => {
-  document.getElementById('connDot').style.background = '#DC2626';
+  document.getElementById('connDot').classList.remove('on');
   document.getElementById('connText').textContent = 'Disconnected';
 });
-
-socket.on('boss-login-result', (res) => {
+socket.on('boss-login-result', res => {
   if(res && res.ok){
     bossToken = res.token;
     localStorage.setItem('miratechBossToken', bossToken);
     setLoggedIn(true);
     log('Boss login successful');
   } else {
-    document.getElementById('loginMsg').textContent = (res && res.message) || 'Login failed. Check Boss Password.';
+    document.getElementById('loginMsg').textContent = (res && res.message) || 'Login failed.';
   }
 });
-socket.on('boss-auth-result', (res) => {
+socket.on('boss-auth-result', res => {
   if(res && res.ok === false){
     logout();
     document.getElementById('loginMsg').textContent = 'Session expired. Login again.';
   }
 });
-socket.on('setup-info', (info) => {
+socket.on('setup-info', info => {
   if(info && info.companyCode) document.getElementById('companyCode').textContent = info.companyCode;
 });
-socket.on('company-code-updated', (info) => {
-  if(info && info.companyCode) document.getElementById('companyCode').textContent = info.companyCode;
-});
-
-socket.on('devices-list', (list) => {
-  devices = Array.isArray(list) ? list : [];
-  renderDevices();
-});
-socket.on('pending-devices', (list) => {
-  pendingDevices = Array.isArray(list) ? list : [];
-  renderPending();
-});
+socket.on('devices-list', list => { devices = Array.isArray(list) ? list : []; renderDevices(); });
+socket.on('pending-devices', list => { pendingDevices = Array.isArray(list) ? list : []; renderPending(); });
 socket.on('device-updated', () => socket.emit('request-devices', { token: bossToken }));
-socket.on('command-result', (res) => {
-  log((res && res.message) || 'Command sent');
-});
+socket.on('command-result', res => log((res && res.message) || 'Command sent'));
 
 function updateCounts(){
   document.getElementById('totalCount').textContent = devices.length;
@@ -235,29 +278,30 @@ function renderPending(){
   }
   box.innerHTML = pendingDevices.map(d => `
     <div class="card">
-      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div class="device-head">
         <div>
-          <div style="font-weight:800;font-size:16px;">${esc(d.staffName || 'Unknown Staff')}</div>
+          <div style="font-weight:900;font-size:17px;">${esc(d.staffName || 'Unknown Staff')}</div>
           <div class="muted" style="font-size:13px;">${esc(d.hostname || 'MIRATECH Computer')} • ${esc(d.os || 'Web Browser')}</div>
-          <div class="small" style="margin-top:4px;">Device ID: ${esc(d.deviceId)} • Requested: ${esc(d.requestedAt || '')}</div>
+          <div class="small" style="margin-top:5px;">Device ID: ${esc(d.deviceId)} • Requested: ${esc(d.requestedAt || '')}</div>
         </div>
-        <span class="badge pending">PENDING</span>
+        <span class="badge pending"><i data-lucide="clock"></i> PENDING</span>
       </div>
-      <div style="display:flex;gap:10px;margin-top:16px;flex-wrap:wrap;">
-        <button class="btn btn-green" onclick="approveDevice('${esc(d.deviceId)}')">Approve Device</button>
-        <button class="btn btn-red" onclick="rejectDevice('${esc(d.deviceId)}')">Reject</button>
+      <div class="actions" style="grid-template-columns:1fr 1fr;">
+        <button class="btn btn-green" onclick="approveDevice('${esc(d.deviceId)}')"><i data-lucide="check"></i> Approve</button>
+        <button class="btn btn-red" onclick="rejectDevice('${esc(d.deviceId)}')"><i data-lucide="x"></i> Reject</button>
       </div>
     </div>`).join('');
+  refreshIcons();
 }
 
 function approveDevice(deviceId){
   socket.emit('approve-device', { token: bossToken, deviceId });
-  log('Device approved: ' + deviceId);
+  log('Approved device: ' + deviceId);
 }
 function rejectDevice(deviceId){
   if(!confirm('Reject this device?')) return;
   socket.emit('reject-device', { token: bossToken, deviceId });
-  log('Device rejected: ' + deviceId);
+  log('Rejected device: ' + deviceId);
 }
 
 function renderDevices(){
@@ -273,85 +317,113 @@ function renderDevices(){
     const isWatching = !!watching[d.deviceId];
     return `
     <div class="card">
-      <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+      <div class="device-head">
         <div>
-          <div style="font-weight:800;font-size:16px;">${esc(d.staffName || d.hostname || 'Staff Computer')}</div>
+          <div style="font-weight:900;font-size:17px;">${esc(d.staffName || d.hostname || 'Staff Computer')}</div>
           <div class="muted" style="font-size:13px;">${esc(d.hostname || '')} • ${esc(d.os || 'Web Browser')}</div>
-          <div class="small" style="margin-top:4px;">Device ID: ${id} • Last seen: ${esc(d.lastSeen || 'Now')}</div>
+          <div class="small" style="margin-top:5px;">Device ID: ${id} • Last seen: ${esc(d.lastSeen || 'Now')}</div>
         </div>
-        <span class="badge ${online ? 'online' : 'offline'}">${online ? 'ONLINE' : 'OFFLINE'}</span>
+        <span class="badge ${online ? 'online' : 'offline'}"><i data-lucide="${online ? 'wifi' : 'wifi-off'}"></i> ${online ? 'ONLINE' : 'OFFLINE'}</span>
       </div>
-      <div id="preview-${id}" style="display:${isWatching ? 'block' : 'none'};margin-top:16px;background:#000;border:1px solid #1E293B;border-radius:12px;overflow:hidden;">
-        <img id="img-${id}" class="live" alt="Live screen">
-        <div class="small" style="padding:8px 12px;" id="fps-${id}">Waiting for staff to click Start Sharing Screen...</div>
+
+      <div class="preview" id="preview-${id}" style="display:${isWatching ? 'block' : 'none'};">
+        <img id="img-${id}" alt="Live screen" onclick="openViewer('${id}','watch')">
+        <div class="preview-bar">
+          <span class="small" id="fps-${id}">Waiting for staff screen...</span>
+          <button class="btn btn-cyan" onclick="openViewer('${id}','watch')"><i data-lucide="maximize"></i> Fullscreen</button>
+        </div>
       </div>
-      <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;">
-        <button class="btn btn-blue" ${online ? '' : 'disabled'} onclick="openControl('${id}')">Control</button>
-        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="toggleWatch('${id}')">${isWatching ? 'Stop Watch' : 'Watch Live'}</button>
-        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="sendMessage('${id}')">Send Message</button>
-        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','lock')">Lock</button>
-        <button class="btn btn-ghost" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','restart')">Restart</button>
-        <button class="btn btn-red" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','shutdown')">Shutdown</button>
-        <button class="btn btn-ghost" onclick="removeDevice('${id}')">Remove</button>
+
+      <div class="actions">
+        <button class="btn btn-cyan" ${online ? '' : 'disabled'} onclick="openViewer('${id}','control')"><i data-lucide="mouse-pointer-click"></i> Control</button>
+        <button class="btn btn-blue" ${online ? '' : 'disabled'} onclick="openViewer('${id}','watch')"><i data-lucide="eye"></i> Watch Fullscreen</button>
+        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="toggleWatch('${id}')"><i data-lucide="monitor-play"></i> ${isWatching ? 'Stop Preview' : 'Preview'}</button>
+        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="sendMessage('${id}')"><i data-lucide="message-square"></i> Message</button>
+        <button class="btn btn-dark" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','lock')"><i data-lucide="lock"></i> Lock</button>
+        <button class="btn btn-ghost" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','restart')"><i data-lucide="rotate-cw"></i> Restart</button>
+        <button class="btn btn-red" ${online ? '' : 'disabled'} onclick="sendCommand('${id}','shutdown')"><i data-lucide="power"></i> Shutdown</button>
+        <button class="btn btn-ghost" onclick="removeDevice('${id}')"><i data-lucide="trash-2"></i> Remove</button>
       </div>
     </div>`;
   }).join('');
-  lucide.createIcons();
+  refreshIcons();
 }
 
-function sendCommand(deviceId, command){
-  const labels = { lock:'Lock', restart:'Restart', shutdown:'Shutdown' };
-  if(command !== 'lock' && !confirm(labels[command] + ' this computer now?')) return;
-  actions++;
-  updateCounts();
-  socket.emit('device-command', { token: bossToken, deviceId, command });
-  log(labels[command] + ' command sent to ' + deviceId + '. Works with Windows Agent.');
+function toggleWatch(deviceId){
+  const isOn = !!watching[deviceId];
+  watching[deviceId] = !isOn;
+  if(isOn){
+    socket.emit('watch-stop', { token: bossToken, deviceId });
+    log('Preview stopped for ' + deviceId);
+  } else {
+    socket.emit('watch-start', { token: bossToken, deviceId });
+    log('Preview started for ' + deviceId);
+  }
+  renderDevices();
 }
+
+async function openViewer(deviceId, mode){
+  activeDeviceId = deviceId;
+  activeMode = mode || 'watch';
+  watching[deviceId] = true;
+
+  document.getElementById('viewerTitle').textContent = (activeMode === 'control' ? 'Remote Control: ' : 'Staff Screen: ') + deviceId;
+  document.getElementById('viewerSub').textContent = 'Waiting for staff to click Start Sharing Screen...';
+  document.getElementById('viewer').classList.add('active');
+  document.body.style.overflow = 'hidden';
+  refreshIcons();
+
+  socket.emit('watch-start', { token: bossToken, deviceId });
+  if(activeMode === 'control') socket.emit('control-start', { token: bossToken, deviceId });
+
+  log((activeMode === 'control' ? 'Control opened for ' : 'Fullscreen view opened for ') + deviceId);
+
+  setTimeout(() => { toggleFullscreen(true); }, 250);
+}
+
+async function toggleFullscreen(silent){
+  const viewer = document.getElementById('viewer');
+  try{
+    if(!document.fullscreenElement){
+      await viewer.requestFullscreen();
+    } else if(!silent){
+      await document.exitFullscreen();
+    }
+  }catch(e){
+    if(!silent) log('Fullscreen is not allowed by this browser. Rotate phone for wider view.');
+  }
+}
+
+async function closeViewer(){
+  if(activeDeviceId){
+    socket.emit('watch-stop', { token: bossToken, deviceId: activeDeviceId });
+    if(activeMode === 'control') socket.emit('control-stop', { token: bossToken, deviceId: activeDeviceId });
+  }
+  activeDeviceId = null;
+  document.getElementById('viewer').classList.remove('active');
+  document.body.style.overflow = '';
+  if(document.fullscreenElement){ try{ await document.exitFullscreen(); }catch(e){} }
+  if(peer){ peer.close(); peer = null; }
+  renderDevices();
+}
+
 function sendMessage(deviceId){
   const message = prompt('Type message to send to staff:');
   if(!message) return;
   socket.emit('device-message', { token: bossToken, deviceId, message });
   log('Message sent to ' + deviceId);
 }
+function sendCommand(deviceId, command){
+  const labels = { lock:'Lock', restart:'Restart', shutdown:'Shutdown' };
+  if(command !== 'lock' && !confirm(labels[command] + ' this computer now?')) return;
+  actions++;
+  updateCounts();
+  socket.emit('device-command', { token: bossToken, deviceId, command });
+  log(labels[command] + ' sent to ' + deviceId + '. Works with Windows Agent.');
+}
 function removeDevice(deviceId){
   if(!confirm('Remove this device from MiraTech?')) return;
   socket.emit('remove-device', { token: bossToken, deviceId });
-}
-
-function toggleWatch(deviceId){
-  const box = document.getElementById('preview-' + deviceId);
-  const isOn = !!watching[deviceId];
-  if(isOn){
-    watching[deviceId] = false;
-    if(box) box.style.display = 'none';
-    socket.emit('watch-stop', { token: bossToken, deviceId });
-    log('Live view stopped for ' + deviceId);
-  } else {
-    watching[deviceId] = true;
-    if(box) box.style.display = 'block';
-    socket.emit('watch-start', { token: bossToken, deviceId });
-    log('Live view started for ' + deviceId + '. Staff must click Start Sharing Screen.');
-  }
-  renderDevices();
-}
-
-async function openControl(deviceId){
-  activeDeviceId = deviceId;
-  watching[deviceId] = true;
-  document.getElementById('liveModalTitle').textContent = 'Remote Control: ' + deviceId;
-  document.getElementById('liveModal').style.display = 'block';
-  socket.emit('control-start', { token: bossToken, deviceId });
-  socket.emit('watch-start', { token: bossToken, deviceId });
-  log('Remote control opened for ' + deviceId);
-}
-function closeFullScreen(){
-  if(activeDeviceId){
-    socket.emit('control-stop', { token: bossToken, deviceId: activeDeviceId });
-    socket.emit('watch-stop', { token: bossToken, deviceId: activeDeviceId });
-  }
-  activeDeviceId = null;
-  document.getElementById('liveModal').style.display = 'none';
-  if(peer){ peer.close(); peer = null; }
 }
 
 function sendControl(payload){
@@ -363,39 +435,34 @@ function sendControl(payload){
   }
 }
 function bindRemoteInput(el){
-  el.addEventListener('mousemove', (e) => {
+  function pos(e){
     const r = el.getBoundingClientRect();
-    sendControl({ type:'mouse-move', x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height });
-  });
-  el.addEventListener('mousedown', (e) => {
-    const r = el.getBoundingClientRect();
-    sendControl({ type:'mouse-down', button:e.button, x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height });
-  });
-  el.addEventListener('mouseup', (e) => {
-    const r = el.getBoundingClientRect();
-    sendControl({ type:'mouse-up', button:e.button, x:(e.clientX-r.left)/r.width, y:(e.clientY-r.top)/r.height });
-  });
-  el.addEventListener('wheel', (e) => {
-    e.preventDefault();
-    sendControl({ type:'mouse-wheel', deltaY:e.deltaY });
-  }, { passive:false });
+    const point = e.touches ? e.touches[0] : e;
+    return { x:(point.clientX-r.left)/r.width, y:(point.clientY-r.top)/r.height };
+  }
+  el.addEventListener('mousemove', e => sendControl({ type:'mouse-move', ...pos(e) }));
+  el.addEventListener('mousedown', e => sendControl({ type:'mouse-down', button:e.button, ...pos(e) }));
+  el.addEventListener('mouseup', e => sendControl({ type:'mouse-up', button:e.button, ...pos(e) }));
+  el.addEventListener('click', e => sendControl({ type:'mouse-click', button:0, ...pos(e) }));
+  el.addEventListener('touchstart', e => sendControl({ type:'mouse-down', button:0, ...pos(e) }), { passive:true });
+  el.addEventListener('touchmove', e => sendControl({ type:'mouse-move', ...pos(e) }), { passive:true });
+  el.addEventListener('touchend', () => sendControl({ type:'mouse-up', button:0 }));
+  el.addEventListener('wheel', e => { e.preventDefault(); sendControl({ type:'mouse-wheel', deltaY:e.deltaY }); }, { passive:false });
 }
 bindRemoteInput(document.getElementById('remoteImg'));
 bindRemoteInput(document.getElementById('remoteVideo'));
 
-document.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', e => {
   if(!activeDeviceId) return;
   if(document.activeElement && document.activeElement.id === 'typeBox') return;
   sendControl({ type:'key-down', key:e.key, code:e.code, ctrl:e.ctrlKey, alt:e.altKey, shift:e.shiftKey, meta:e.metaKey });
 });
-document.addEventListener('keyup', (e) => {
+document.addEventListener('keyup', e => {
   if(!activeDeviceId) return;
   if(document.activeElement && document.activeElement.id === 'typeBox') return;
   sendControl({ type:'key-up', key:e.key, code:e.code });
 });
-function sendSpecialKey(key){
-  sendControl({ type:'key-tap', key });
-}
+function sendSpecialKey(key){ sendControl({ type:'key-tap', key }); }
 function sendTypedText(){
   const text = document.getElementById('typeBox').value;
   if(!text) return;
@@ -415,6 +482,7 @@ function handleFrame(data){
     document.getElementById('remoteImg').src = frame;
     document.getElementById('remoteImg').style.display = 'block';
     document.getElementById('remoteVideo').style.display = 'none';
+    document.getElementById('viewerSub').textContent = 'LIVE • ' + new Date().toLocaleTimeString();
   }
 
   const fps = document.getElementById('fps-' + data.deviceId);
@@ -423,17 +491,17 @@ function handleFrame(data){
 socket.on('live-frame', handleFrame);
 socket.on('screen', handleFrame);
 
-socket.on('webrtc-offer', async (data) => {
+socket.on('webrtc-offer', async data => {
   if(!data || data.deviceId !== activeDeviceId) return;
   peer = new RTCPeerConnection({ iceServers:[{ urls:'stun:stun.l.google.com:19302' }] });
-  peer.ontrack = (event) => {
+  peer.ontrack = event => {
     const video = document.getElementById('remoteVideo');
     video.srcObject = event.streams[0];
     video.style.display = 'block';
     document.getElementById('remoteImg').style.display = 'none';
   };
-  peer.ondatachannel = (event) => { dataChannel = event.channel; };
-  peer.onicecandidate = (event) => {
+  peer.ondatachannel = event => { dataChannel = event.channel; };
+  peer.onicecandidate = event => {
     if(event.candidate) socket.emit('webrtc-ice', { token: bossToken, deviceId: activeDeviceId, candidate: event.candidate });
   };
   await peer.setRemoteDescription(new RTCSessionDescription(data.offer));
@@ -441,11 +509,12 @@ socket.on('webrtc-offer', async (data) => {
   await peer.setLocalDescription(answer);
   socket.emit('webrtc-answer', { token: bossToken, deviceId: activeDeviceId, answer });
 });
-socket.on('webrtc-ice', async (data) => {
+socket.on('webrtc-ice', async data => {
   if(peer && data && data.candidate) await peer.addIceCandidate(new RTCIceCandidate(data.candidate));
 });
 
 if(bossToken) setLoggedIn(true);
+refreshIcons();
 </script>
 </body>
 </html>
