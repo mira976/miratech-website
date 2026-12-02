@@ -1,198 +1,391 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <title>MiraTech Staff</title>
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <script src="/socket.io/socket.io.js"></script>
-  <style>
-    body { font-family: Arial, sans-serif; text-align: center; padding: 30px; background: #f4f6f9; }
-    .card { max-width: 520px; margin: auto; background: white; padding: 28px; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
-    h2 { color: #0b3d91; margin-bottom: 8px; }
-    p { color: #444; }
-    input, select { padding: 12px; width: 90%; max-width: 320px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; }
-    button { padding: 13px 24px; background: #0b5ed7; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 6px; }
-    button.stop { background: #c0392b; }
-    button:disabled { background: #999; cursor: not-allowed; }
-    #status { font-weight: bold; margin-top: 16px; }
-    #sharingBanner { display: none; background: #fff3cd; color: #664d03; padding: 12px; border-radius: 8px; margin: 14px 0; font-weight: bold; }
-    #messageBox { display: none; background: #e7f1ff; color: #084298; padding: 12px; border-radius: 8px; margin: 14px 0; }
-  </style>
+<meta charset="UTF-8">
+<title>MIRATECH | Staff Portal</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  :root{--line:#1E293B;--text:#E6EAF2;--muted:#94A3B8;--cyan:#00D4FF;--green:#22C55E;--red:#EF4444;--amber:#F59E0B;--blue:#2563EB}
+  body{margin:0;font-family:Inter,Segoe UI,Arial,sans-serif;background:radial-gradient(circle at top left,#0B2A4A 0,#050814 42%,#030712 100%);color:var(--text);min-height:100vh}
+  header{position:sticky;top:0;z-index:20;background:rgba(11,17,32,.92);backdrop-filter:blur(14px);border-bottom:1px solid var(--line);padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .logo{width:44px;height:44px;background:linear-gradient(135deg,var(--cyan),#0077FF);border-radius:13px;display:flex;align-items:center;justify-content:center;box-shadow:0 0 24px rgba(0,212,255,.35)}
+  .logo svg{width:24px;height:24px;color:#001018}
+  .brand-title{font-size:20px;font-weight:900;letter-spacing:1.6px;line-height:1}
+  .brand-title span{color:var(--cyan)}
+  .brand-sub{font-size:11px;color:var(--muted);letter-spacing:1px;margin-top:4px}
+  .wrap{max-width:720px;margin:0 auto;padding:22px 16px 80px}
+  .card{background:linear-gradient(180deg,rgba(15,23,42,.96),rgba(11,17,32,.96));border:1px solid var(--line);border-radius:18px;padding:20px;margin-bottom:14px;box-shadow:0 18px 40px rgba(0,0,0,.25)}
+  .small{font-size:12px;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .btn{border:none;padding:14px 16px;border-radius:12px;font-weight:800;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:50px;width:100%}
+  .btn svg{width:18px;height:18px}
+  .btn:disabled{opacity:.45;cursor:not-allowed}
+  .btn-cyan{background:var(--cyan);color:#001018}
+  .btn-green{background:#16A34A;color:#fff}
+  .btn-red{background:var(--red);color:#fff}
+  .btn-dark{background:#1E293B;color:#fff;border:1px solid #334155}
+  .badge{padding:7px 11px;border-radius:999px;font-size:11px;font-weight:900;display:inline-flex;align-items:center;gap:6px}
+  .badge svg{width:13px;height:13px}
+  .online{background:#052E1F;color:var(--green);border:1px solid #14532D}
+  .offline{background:#1E293B;color:#94A3B8;border:1px solid #334155}
+  .pending{background:#422006;color:#FDBA74;border:1px solid #92400E}
+  .live{background:#450A0A;color:#FCA5A5;border:1px solid #991B1B}
+  input{width:100%;background:#020617;border:1px solid #334155;color:#fff;border-radius:12px;padding:14px;font-size:16px;outline:none;margin:8px 0 14px}
+  input:focus{border-color:var(--cyan);box-shadow:0 0 0 3px rgba(0,212,255,.15)}
+  .status-big{display:flex;align-items:center;gap:12px;font-size:19px;font-weight:900}
+  .status-big svg{width:24px;height:24px;color:var(--cyan)}
+  .preview{width:100%;border-radius:14px;border:1px solid var(--line);background:#000;aspect-ratio:16/9;object-fit:contain;display:none}
+  .live-dot{width:9px;height:9px;border-radius:50%;background:var(--amber);display:inline-block}
+  .live-dot.on{background:var(--green);box-shadow:0 0 12px rgba(34,197,94,.8)}
+  .popup-overlay{display:none;position:fixed;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);z-index:200;align-items:center;justify-content:center;padding:18px}
+  .popup-overlay.show{display:flex}
+  .popup{background:linear-gradient(180deg,#0F172A,#0B1120);border:1px solid var(--cyan);border-radius:20px;max-width:460px;width:100%;padding:24px;box-shadow:0 0 40px rgba(0,212,255,.35);animation:pop .25s ease}
+  @keyframes pop{from{transform:scale(.92);opacity:0}to{transform:scale(1);opacity:1}}
+  .popup-icon{width:56px;height:56px;border-radius:16px;background:linear-gradient(135deg,var(--cyan),#0077FF);display:flex;align-items:center;justify-content:center;margin-bottom:14px}
+  .popup-icon svg{width:28px;height:28px;color:#001018}
+  .popup-msg{font-size:18px;line-height:1.55;font-weight:700;word-break:break-word}
+  .banner{display:none;background:#422006;border:1px solid #92400E;color:#FDE68A;border-radius:14px;padding:14px;margin-bottom:14px;font-weight:700}
+  .banner.show{display:block}
+  @media(max-width:520px){.wrap{padding:16px 12px 70px}header{padding:12px}.brand-title{font-size:17px}}
+</style>
 </head>
 <body>
-  <div class="card">
-    <h2>MIRATECH Staff Screen Share</h2>
-    <p>Enter your name, select this computer, then click Start Sharing. Keep this tab open while sharing.</p>
 
-    <div id="sharingBanner">Screen sharing is ON. Your Boss can view this screen.</div>
-    <div id="messageBox"></div>
+<header>
+  <div class="brand">
+    <div class="logo"><i data-lucide="monitor-check"></i></div>
+    <div>
+      <div class="brand-title">MIRA<span>TECH</span></div>
+      <div class="brand-sub">STAFF PORTAL</div>
+    </div>
+  </div>
+  <span class="small"><span id="connDot" class="live-dot"></span> <span id="connText">Connecting</span></span>
+</header>
 
-    <input id="staffName" placeholder="Your name, e.g. John" />
-    <br>
-    <select id="deviceId">
-      <option value="WS-001">MIRATECH-WS-001</option>
-      <option value="WS-002">MIRATECH-WS-002</option>
-      <option value="WS-003">MIRATECH-WS-003</option>
-      <option value="WS-004">MIRATECH-WS-004</option>
-      <option value="WS-005">MIRATECH-WS-005</option>
-    </select>
-    <br>
-
-    <button id="startBtn" onclick="startSharing()">Start Sharing Screen</button>
-    <button id="stopBtn" class="stop" onclick="stopSharing()" disabled>Stop Sharing</button>
-
-    <p id="status">Connecting to server...</p>
+<div class="wrap">
+  <div id="bossRequestBanner" class="banner">
+    <span style="display:flex;gap:9px;align-items:center;"><i data-lucide="eye"></i> Boss wants to view your screen. Click Allow Screen below.</span>
   </div>
 
-  <video id="vid" autoplay muted playsinline style="display:none;"></video>
-  <canvas id="can" style="display:none;"></canvas>
+  <div class="card">
+    <div class="status-big"><i data-lucide="user-round"></i> Staff Registration</div>
+    <p class="muted" style="line-height:1.6;">Enter your name and the Company Code from your Boss. This company computer is monitored by MiraTech during work.</p>
+    <label class="small">Your Name</label>
+    <input id="staffName" placeholder="e.g. John Ade">
+    <label class="small">Company Code</label>
+    <input id="companyCode" placeholder="MIRA-XXXX-XXXX-XXXX">
+    <button id="registerBtn" class="btn btn-cyan" onclick="registerDevice()"><i data-lucide="send"></i> Connect to Boss</button>
+    <p id="regMsg" class="small" style="margin-top:12px;"></p>
+    <div class="small" style="margin-top:8px;">Device ID: <span id="deviceIdText"></span></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap;">
+      <div class="status-big"><i data-lucide="activity"></i> Status</div>
+      <span id="statusBadge" class="badge offline"><i data-lucide="wifi-off"></i> NOT CONNECTED</span>
+    </div>
+    <p id="statusText" class="muted" style="line-height:1.6;margin:12px 0 0;">Connect above to begin.</p>
+  </div>
+
+  <div class="card">
+    <div class="status-big"><i data-lucide="monitor-play"></i> Screen Sharing</div>
+    <p class="muted" style="line-height:1.6;">Click Allow Screen once. Choose <b>Entire Screen</b> in the popup. After that, sharing continues automatically for this session.</p>
+    <video id="localVideo" class="preview" autoplay playsinline muted></video>
+    <div style="display:grid;gap:10px;margin-top:14px;">
+      <button id="shareBtn" class="btn btn-green" onclick="startSharing()" disabled><i data-lucide="screen-share"></i> Allow Screen</button>
+      <button id="stopBtn" class="btn btn-red" onclick="stopSharing(true)" style="display:none;"><i data-lucide="square"></i> Stop Sharing</button>
+    </div>
+    <p id="shareMsg" class="small" style="margin-top:12px;"></p>
+  </div>
+
+  <div class="card">
+    <div class="status-big"><i data-lucide="bell"></i> Boss Messages</div>
+    <p class="muted" style="line-height:1.6;">Messages from your Boss will pop up here with sound.</p>
+    <div id="lastMessage" class="muted" style="background:#020617;border:1px solid var(--line);border-radius:12px;padding:13px;">No messages yet.</div>
+    <button class="btn btn-dark" style="margin-top:12px;" onclick="enableNotifications()"><i data-lucide="bell-ring"></i> Enable Pop-up Notifications</button>
+  </div>
+</div>
+
+<div id="msgPopup" class="popup-overlay">
+  <div class="popup">
+    <div class="popup-icon"><i data-lucide="message-square-warning"></i></div>
+    <div class="small" style="letter-spacing:1px;">MESSAGE FROM BOSS</div>
+    <div id="popupText" class="popup-msg" style="margin:10px 0 6px;">Hello</div>
+    <div id="popupTime" class="small"></div>
+    <button class="btn btn-cyan" style="margin-top:18px;" onclick="closePopup()"><i data-lucide="check"></i> OK, I Understand</button>
+  </div>
+</div>
+
+<canvas id="captureCanvas" style="display:none;"></canvas>
 
 <script>
-const COMPANY_CODE = 'MIRA-VKLQ-VJ5A-MXZV';
+lucide.createIcons();
+
 const socket = io();
+const video = document.getElementById('localVideo');
+const canvas = document.getElementById('captureCanvas');
+const ctx = canvas.getContext('2d');
 
-let stream = null;
-let frameTimer = null;
+let deviceId = localStorage.getItem('miratechDeviceId');
+if(!deviceId){
+  deviceId = 'WEB-' + Math.random().toString(36).slice(2,8).toUpperCase();
+  localStorage.setItem('miratechDeviceId', deviceId);
+}
+document.getElementById('deviceIdText').textContent = deviceId;
+
+let registered = false;
 let approved = false;
-let sharing = false;
+let stream = null;
+let sending = false;
+let sendTimer = null;
+let bossWatching = false;
+let frameWidth = 1280;
+let frameQuality = 0.55;
+let frameInterval = 120;
+let audioCtx = null;
 
-const statusEl = document.getElementById('status');
-const startBtn = document.getElementById('startBtn');
-const stopBtn = document.getElementById('stopBtn');
-const banner = document.getElementById('sharingBanner');
-const messageBox = document.getElementById('messageBox');
-const vid = document.getElementById('vid');
-const can = document.getElementById('can');
-const ctx = can.getContext('2d');
+const savedName = localStorage.getItem('miratechStaffName') || '';
+const savedCode = localStorage.getItem('miratechCompanyCode') || 'MIRA-VKLQ-VJ5A-MXZV';
+document.getElementById('staffName').value = savedName;
+document.getElementById('companyCode').value = savedCode;
 
-function getDeviceId() {
-  return document.getElementById('deviceId').value;
+function refreshIcons(){ if(window.lucide) lucide.createIcons(); }
+
+function setStatus(text, badgeText, badgeClass, icon){
+  document.getElementById('statusText').textContent = text;
+  const b = document.getElementById('statusBadge');
+  b.className = 'badge ' + badgeClass;
+  b.innerHTML = '<i data-lucide="' + icon + '"></i> ' + badgeText;
+  refreshIcons();
 }
 
-function getStaffName() {
-  return document.getElementById('staffName').value.trim() || 'Staff';
+function playSound(){
+  try{
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const notes = [880, 1174, 880];
+    notes.forEach((freq, i) => {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.frequency.value = freq;
+      osc.type = 'sine';
+      gain.gain.setValueAtTime(0.18, audioCtx.currentTime + i * 0.18);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + i * 0.18 + 0.16);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(audioCtx.currentTime + i * 0.18);
+      osc.stop(audioCtx.currentTime + i * 0.18 + 0.17);
+    });
+  }catch(e){}
 }
 
-function setStatus(text) {
-  statusEl.innerText = text;
+async function enableNotifications(){
+  if(!('Notification' in window)){
+    alert('This browser does not support notifications.');
+    return;
+  }
+  const permission = await Notification.requestPermission();
+  if(permission === 'granted'){
+    new Notification('MiraTech', { body: 'Pop-up notifications are ON. Boss messages will appear here.' });
+  } else {
+    alert('Notifications were blocked. Boss messages will still pop up inside this page.');
+  }
 }
 
-function registerDevice() {
+function showBossMessage(message){
+  document.getElementById('popupText').textContent = message;
+  document.getElementById('popupTime').textContent = new Date().toLocaleString();
+  document.getElementById('msgPopup').classList.add('show');
+  document.getElementById('lastMessage').textContent = message + ' • ' + new Date().toLocaleTimeString();
+  refreshIcons();
+  playSound();
+  if(navigator.vibrate) navigator.vibrate([200, 100, 200]);
+  if('Notification' in window && Notification.permission === 'granted'){
+    new Notification('Message from Boss', { body: message });
+  }
+  document.title = '🔔 Message from Boss | MIRATECH';
+}
+function closePopup(){
+  document.getElementById('msgPopup').classList.remove('show');
+  document.title = 'MIRATECH | Staff Portal';
+}
+
+function registerDevice(){
+  const staffName = document.getElementById('staffName').value.trim();
+  const companyCode = document.getElementById('companyCode').value.trim().toUpperCase();
+  if(!staffName){ document.getElementById('regMsg').textContent = 'Enter your name.'; return; }
+  if(!companyCode){ document.getElementById('regMsg').textContent = 'Enter the Company Code.'; return; }
+
+  localStorage.setItem('miratechStaffName', staffName);
+  localStorage.setItem('miratechCompanyCode', companyCode);
+  registered = true;
+
   socket.emit('device-register', {
-    companyCode: COMPANY_CODE,
-    deviceId: getDeviceId(),
-    staffName: getStaffName(),
-    hostname: 'MIRATECH-' + getDeviceId(),
-    os: navigator.platform || 'Web Browser'
+    companyCode,
+    deviceId,
+    staffName,
+    hostname: 'MIRATECH-' + deviceId,
+    os: 'Web Browser'
   });
+
+  document.getElementById('regMsg').textContent = 'Connecting... waiting for Boss approval.';
+  setStatus('Your request was sent. Waiting for Boss to approve this computer.', 'PENDING APPROVAL', 'pending', 'clock');
+  if('Notification' in window && Notification.permission === 'default') enableNotifications();
 }
 
 socket.on('connect', () => {
-  setStatus('Connected to server. Registering this computer...');
-  registerDevice();
+  document.getElementById('connDot').classList.add('on');
+  document.getElementById('connText').textContent = 'Connected';
+  if(registered){
+    const staffName = document.getElementById('staffName').value.trim();
+    const companyCode = document.getElementById('companyCode').value.trim().toUpperCase();
+    socket.emit('device-register', { companyCode, deviceId, staffName, hostname:'MIRATECH-' + deviceId, os:'Web Browser' });
+  }
+});
+socket.on('disconnect', () => {
+  document.getElementById('connDot').classList.remove('on');
+  document.getElementById('connText').textContent = 'Disconnected';
 });
 
 socket.on('device-pending', () => {
   approved = false;
-  setStatus('Waiting for Boss approval. Please tell your Boss to approve MIRATECH-' + getDeviceId() + ' in the Boss Dashboard.');
+  document.getElementById('shareBtn').disabled = true;
+  setStatus('Waiting for Boss approval. Keep this page open.', 'PENDING APPROVAL', 'pending', 'clock');
 });
-
 socket.on('device-approved', () => {
   approved = true;
-  setStatus('Approved by Boss. You can now click Start Sharing Screen.');
+  document.getElementById('shareBtn').disabled = false;
+  setStatus('Approved by Boss. Click Allow Screen once to start sharing.', 'APPROVED', 'online', 'check');
+  if(stream){
+    setStatus('Approved. Screen sharing resumed automatically.', 'SHARING LIVE', 'live', 'radio');
+    startSending();
+  }
 });
-
 socket.on('device-error', (data) => {
-  setStatus('Error: ' + (data.message || 'Could not register this computer.'));
-});
-
-socket.on('request-screen', () => {
-  sendFrame();
+  document.getElementById('regMsg').textContent = (data && data.message) || 'Registration failed.';
+  setStatus('Registration failed. Check the Company Code.', 'ERROR', 'offline', 'wifi-off');
 });
 
 socket.on('watch-start', () => {
-  if (!sharing) {
-    setStatus('Boss requested to view your screen. Please click Start Sharing Screen and select Entire Screen.');
-    startBtn.focus();
+  bossWatching = true;
+  if(stream){
+    startSending();
+    setStatus('Boss is viewing your screen now.', 'SHARING LIVE', 'live', 'radio');
+  } else {
+    document.getElementById('bossRequestBanner').classList.add('show');
+    refreshIcons();
+    playSound();
   }
 });
-
 socket.on('control-start', () => {
-  if (!sharing) {
-    setStatus('Boss requested screen access. Please click Start Sharing Screen and select Entire Screen.');
-    startBtn.focus();
-  }
+  bossWatching = true;
+  if(stream) startSending();
+  else document.getElementById('bossRequestBanner').classList.add('show');
+  refreshIcons();
 });
-
-socket.on('control-stop', () => {
-  stopSharing();
+socket.on('request-screen', () => {
+  if(stream) sendFrame();
 });
+socket.on('watch-stop', () => { bossWatching = false; });
+socket.on('control-stop', () => { bossWatching = false; });
 
 socket.on('device-message', (data) => {
-  messageBox.style.display = 'block';
-  messageBox.innerText = 'Message from Boss: ' + (data.message || '');
+  showBossMessage(String((data && data.message) || ''));
 });
 
-document.getElementById('deviceId').addEventListener('change', registerDevice);
-document.getElementById('staffName').addEventListener('change', registerDevice);
+socket.on('device-command', (data) => {
+  showBossMessage('Boss sent a command: ' + ((data && data.command) || '') + '. Commands like Lock and Restart work fully with the Windows Agent.');
+});
 
-async function startSharing() {
-  try {
-    registerDevice();
+socket.on('remote-input', (data) => {
+  const input = data && data.input;
+  if(input && input.type === 'set-quality'){
+    frameWidth = input.width || frameWidth;
+    frameQuality = (input.quality || 55) / 100;
+    frameInterval = input.interval || frameInterval;
+    if(stream){ stopSending(); startSending(); }
+  }
+});
 
+async function startSharing(){
+  if(stream){
+    startSending();
+    return;
+  }
+  try{
     stream = await navigator.mediaDevices.getDisplayMedia({
-      video: { frameRate: 10 },
+      video: { frameRate: 15 },
       audio: false
     });
 
-    vid.srcObject = stream;
-    await vid.play();
+    video.srcObject = stream;
+    video.style.display = 'block';
+    document.getElementById('shareBtn').style.display = 'none';
+    document.getElementById('stopBtn').style.display = 'inline-flex';
+    document.getElementById('bossRequestBanner').classList.remove('show');
+    document.getElementById('shareMsg').textContent = 'Sharing is ON. Keep this tab open. You will not be asked again in this session.';
 
-    sharing = true;
-    banner.style.display = 'block';
-    startBtn.disabled = true;
-    stopBtn.disabled = false;
-    setStatus('Sharing screen as MIRATECH-' + getDeviceId() + '. Do not close this tab.');
+    stream.getVideoTracks()[0].addEventListener('ended', () => stopSharing(false));
 
-    stream.getVideoTracks()[0].addEventListener('ended', stopSharing);
-
-    sendFrame();
-    frameTimer = setInterval(sendFrame, 500);
-  } catch (err) {
-    setStatus('Screen sharing was cancelled or blocked. Click Start Sharing Screen and select Entire Screen.');
+    setStatus('Screen sharing is live. Boss can view your screen.', 'SHARING LIVE', 'live', 'radio');
+    startSending();
+    refreshIcons();
+  }catch(e){
+    document.getElementById('shareMsg').textContent = 'Screen sharing was cancelled. Click Allow Screen and choose Entire Screen.';
   }
 }
 
-function sendFrame() {
-  if (!sharing || !vid.videoWidth) return;
-
-  const width = 960;
-  const height = Math.round(960 * vid.videoHeight / vid.videoWidth) || 540;
-
-  can.width = width;
-  can.height = height;
-  ctx.drawImage(vid, 0, 0, width, height);
-
-  socket.emit('screen', {
-    deviceId: getDeviceId(),
-    image: can.toDataURL('image/jpeg', 0.55)
-  });
-}
-
-function stopSharing() {
-  if (frameTimer) clearInterval(frameTimer);
-  frameTimer = null;
-
-  if (stream) {
-    stream.getTracks().forEach(track => track.stop());
+function stopSharing(manual){
+  stopSending();
+  if(stream){
+    stream.getTracks().forEach(t => t.stop());
     stream = null;
   }
-
-  sharing = false;
-  banner.style.display = 'none';
-  startBtn.disabled = false;
-  stopBtn.disabled = true;
-  setStatus('Screen sharing stopped.');
+  video.srcObject = null;
+  video.style.display = 'none';
+  document.getElementById('shareBtn').style.display = 'inline-flex';
+  document.getElementById('stopBtn').style.display = 'none';
+  document.getElementById('shareMsg').textContent = manual ? 'Sharing stopped. Click Allow Screen to share again.' : 'Sharing ended from the browser bar.';
+  setStatus('Approved. Screen sharing is off.', 'APPROVED', 'online', 'check');
+  refreshIcons();
 }
+
+function startSending(){
+  if(!stream || !approved || sending) return;
+  sending = true;
+  sendFrame();
+  sendTimer = setInterval(sendFrame, frameInterval);
+}
+function stopSending(){
+  sending = false;
+  if(sendTimer) clearInterval(sendTimer);
+  sendTimer = null;
+}
+
+let capturing = false;
+function sendFrame(){
+  if(!stream || !approved || !socket.connected || capturing) return;
+  if(video.readyState < 2) return;
+  capturing = true;
+
+  const vw = video.videoWidth || 1280;
+  const vh = video.videoHeight || 720;
+  const scale = Math.min(1, frameWidth / vw);
+  canvas.width = Math.round(vw * scale);
+  canvas.height = Math.round(vh * scale);
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+  canvas.toBlob((blob) => {
+    capturing = false;
+    if(blob && socket.connected){
+      socket.emit('screen', { deviceId, image: blob });
+    }
+  }, 'image/jpeg', frameQuality);
+}
+
+refreshIcons();
 </script>
 </body>
 </html>
