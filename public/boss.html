@@ -36,6 +36,7 @@
   .btn-red{background:var(--red);color:#fff}
   .btn-dark{background:#1E293B;color:#fff;border:1px solid #334155}
   .btn-ghost{background:transparent;color:var(--text);border:1px solid #334155}
+  .btn.active-mode{background:var(--cyan);color:#001018;border-color:var(--cyan)}
   .badge{padding:7px 11px;border-radius:999px;font-size:11px;font-weight:900;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .badge svg{width:13px;height:13px}
   .online{background:#052E1F;color:var(--green);border:1px solid #14532D}
@@ -55,8 +56,9 @@
   .viewer{display:none;position:fixed;inset:0;background:#000;z-index:100}
   .viewer.active{display:flex;flex-direction:column}
   .viewer-top{background:rgba(2,6,23,.94);border-bottom:1px solid var(--line);padding:12px;display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
-  .viewer-stage{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;position:relative}
-  .viewer-stage img,.viewer-stage video{width:100%;height:100%;object-fit:contain;background:#000}
+  .viewer-stage{flex:1;display:flex;align-items:center;justify-content:center;background:#000;overflow:hidden;position:relative;touch-action:none}
+  .viewer-stage img,.viewer-stage video{width:100%;height:100%;object-fit:contain;background:#000;user-select:none}
+  .stats{position:absolute;top:10px;left:10px;background:rgba(2,6,23,.85);border:1px solid var(--line);border-radius:10px;padding:8px 11px;font-size:12px;font-weight:800;color:var(--green);pointer-events:none}
   .viewer-bottom{background:rgba(2,6,23,.96);border-top:1px solid var(--line);padding:12px}
   .viewer-controls{display:flex;gap:8px;flex-wrap:wrap}
   .type-row{display:flex;gap:8px;margin-top:10px}
@@ -162,6 +164,9 @@
       <div class="small" id="viewerSub">Waiting for live screen...</div>
     </div>
     <div class="viewer-controls">
+      <button class="btn btn-dark mode-btn" data-mode="smooth" onclick="setQuality('smooth')"><i data-lucide="gauge"></i> Smooth</button>
+      <button class="btn btn-dark mode-btn active-mode" data-mode="balanced" onclick="setQuality('balanced')"><i data-lucide="scale"></i> Balanced</button>
+      <button class="btn btn-dark mode-btn" data-mode="sharp" onclick="setQuality('sharp')"><i data-lucide="scan-eye"></i> Sharp</button>
       <button class="btn btn-dark" onclick="toggleFullscreen()"><i data-lucide="maximize"></i> Fullscreen</button>
       <button class="btn btn-dark" onclick="sendSpecialKey('Escape')">Esc</button>
       <button class="btn btn-dark" onclick="sendSpecialKey('Enter')">Enter</button>
@@ -170,10 +175,11 @@
   </div>
   <div class="viewer-stage" id="viewerStage">
     <video id="remoteVideo" autoplay playsinline muted style="display:none;"></video>
-    <img id="remoteImg" alt="Remote screen">
+    <img id="remoteImg" alt="Remote screen" draggable="false">
+    <div class="stats" id="statsBox">FPS: 0</div>
   </div>
   <div class="viewer-bottom">
-    <div class="small">Browser Staff page is view-only. Full control works with the Windows Agent. Tap Fullscreen for best mobile view.</div>
+    <div class="small">Tip: use <b>Smooth</b> mode if it lags. Tap = click, two-finger tap = right-click, double-tap = double-click.</div>
     <div class="type-row">
       <input id="typeBox" placeholder="Type text to send to Agent">
       <button class="btn btn-cyan" onclick="sendTypedText()"><i data-lucide="send"></i> Send Text</button>
@@ -196,6 +202,15 @@ let activeMode = 'watch';
 let watching = {};
 let peer = null;
 let dataChannel = null;
+let qualityMode = 'balanced';
+
+let lastFrameUrl = '';
+let frameCount = 0;
+let fpsTimer = null;
+
+let lastMoveSent = 0;
+let pendingMove = null;
+let moveRaf = null;
 
 function refreshIcons(){ if(window.lucide) lucide.createIcons(); }
 function log(msg){ document.getElementById('logBox').textContent = msg + ' • ' + new Date().toLocaleString(); }
@@ -273,7 +288,7 @@ function renderPending(){
   const box = document.getElementById('pendingList');
   updateCounts();
   if(!pendingDevices.length){
-    box.innerHTML = '<div class="card muted">No pending devices. Staff will appear here after opening the Staff page.</div>';
+    box.innerHTML = '<div class="card muted">No pending devices. Staff will appear here after opening the Staff page or starting the Agent.</div>';
     return;
   }
   box.innerHTML = pendingDevices.map(d => `
@@ -308,7 +323,7 @@ function renderDevices(){
   const box = document.getElementById('deviceList');
   updateCounts();
   if(!devices.length){
-    box.innerHTML = '<div class="card muted">No approved devices yet. Ask staff to open the Staff link, then approve them above.</div>';
+    box.innerHTML = '<div class="card muted">No approved devices yet. Ask staff to start the Agent or open the Staff link, then approve them above.</div>';
     return;
   }
   box.innerHTML = devices.map(d => {
@@ -366,19 +381,42 @@ async function openViewer(deviceId, mode){
   activeDeviceId = deviceId;
   activeMode = mode || 'watch';
   watching[deviceId] = true;
+  frameCount = 0;
 
   document.getElementById('viewerTitle').textContent = (activeMode === 'control' ? 'Remote Control: ' : 'Staff Screen: ') + deviceId;
-  document.getElementById('viewerSub').textContent = 'Waiting for staff to click Start Sharing Screen...';
+  document.getElementById('viewerSub').textContent = 'Waiting for Agent screen...';
+  document.getElementById('statsBox').textContent = 'FPS: 0';
   document.getElementById('viewer').classList.add('active');
   document.body.style.overflow = 'hidden';
   refreshIcons();
 
   socket.emit('watch-start', { token: bossToken, deviceId });
   if(activeMode === 'control') socket.emit('control-start', { token: bossToken, deviceId });
+  applyQuality();
+
+  if(fpsTimer) clearInterval(fpsTimer);
+  fpsTimer = setInterval(() => {
+    document.getElementById('statsBox').textContent = 'FPS: ' + frameCount + ' • ' + qualityMode.toUpperCase();
+    frameCount = 0;
+  }, 1000);
 
   log((activeMode === 'control' ? 'Control opened for ' : 'Fullscreen view opened for ') + deviceId);
-
   setTimeout(() => { toggleFullscreen(true); }, 250);
+}
+
+function setQuality(mode){
+  qualityMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.toggle('active-mode', b.dataset.mode === mode));
+  applyQuality();
+}
+function applyQuality(){
+  if(!activeDeviceId) return;
+  const presets = {
+    smooth:   { width: 960,  quality: 45, interval: 100 },
+    balanced: { width: 1280, quality: 55, interval: 120 },
+    sharp:    { width: 1600, quality: 70, interval: 160 }
+  };
+  sendControl({ type:'set-quality', ...presets[qualityMode] });
 }
 
 async function toggleFullscreen(silent){
@@ -400,6 +438,7 @@ async function closeViewer(){
     if(activeMode === 'control') socket.emit('control-stop', { token: bossToken, deviceId: activeDeviceId });
   }
   activeDeviceId = null;
+  if(fpsTimer) clearInterval(fpsTimer);
   document.getElementById('viewer').classList.remove('active');
   document.body.style.overflow = '';
   if(document.fullscreenElement){ try{ await document.exitFullscreen(); }catch(e){} }
@@ -434,20 +473,57 @@ function sendControl(payload){
     socket.emit('remote-input', { token: bossToken, deviceId: activeDeviceId, input: payload });
   }
 }
+
+function sendMoveThrottled(p){
+  pendingMove = p;
+  const now = performance.now();
+  if(now - lastMoveSent >= 16){
+    lastMoveSent = now;
+    sendControl({ type:'mouse-move', ...pendingMove });
+    pendingMove = null;
+  } else if(!moveRaf){
+    moveRaf = requestAnimationFrame(() => {
+      moveRaf = null;
+      if(pendingMove){
+        lastMoveSent = performance.now();
+        sendControl({ type:'mouse-move', ...pendingMove });
+        pendingMove = null;
+      }
+    });
+  }
+}
+
 function bindRemoteInput(el){
   function pos(e){
     const r = el.getBoundingClientRect();
-    const point = e.touches ? e.touches[0] : e;
+    const point = e.touches ? e.touches[0] : (e.changedTouches ? e.changedTouches[0] : e);
     return { x:(point.clientX-r.left)/r.width, y:(point.clientY-r.top)/r.height };
   }
-  el.addEventListener('mousemove', e => sendControl({ type:'mouse-move', ...pos(e) }));
+  el.addEventListener('mousemove', e => sendMoveThrottled(pos(e)));
   el.addEventListener('mousedown', e => sendControl({ type:'mouse-down', button:e.button, ...pos(e) }));
   el.addEventListener('mouseup', e => sendControl({ type:'mouse-up', button:e.button, ...pos(e) }));
-  el.addEventListener('click', e => sendControl({ type:'mouse-click', button:0, ...pos(e) }));
-  el.addEventListener('touchstart', e => sendControl({ type:'mouse-down', button:0, ...pos(e) }), { passive:true });
-  el.addEventListener('touchmove', e => sendControl({ type:'mouse-move', ...pos(e) }), { passive:true });
-  el.addEventListener('touchend', () => sendControl({ type:'mouse-up', button:0 }));
+  el.addEventListener('dblclick', e => sendControl({ type:'mouse-double-click', button:0, ...pos(e) }));
+  el.addEventListener('contextmenu', e => {
+    e.preventDefault();
+    sendControl({ type:'mouse-click', button:2, ...pos(e) });
+  });
   el.addEventListener('wheel', e => { e.preventDefault(); sendControl({ type:'mouse-wheel', deltaY:e.deltaY }); }, { passive:false });
+
+  let touchStart = 0;
+  let lastTap = 0;
+  el.addEventListener('touchstart', e => {
+    touchStart = Date.now();
+    sendControl({ type:'mouse-down', button:0, ...pos(e) });
+  }, { passive:true });
+  el.addEventListener('touchmove', e => { e.preventDefault(); sendMoveThrottled(pos(e)); }, { passive:false });
+  el.addEventListener('touchend', e => {
+    sendControl({ type:'mouse-up', button:0, ...pos(e) });
+    const now = Date.now();
+    if(now - lastTap < 300){
+      sendControl({ type:'mouse-double-click', button:0, ...pos(e) });
+    }
+    lastTap = now;
+  }, { passive:true });
 }
 bindRemoteInput(document.getElementById('remoteImg'));
 bindRemoteInput(document.getElementById('remoteVideo'));
@@ -470,16 +546,36 @@ function sendTypedText(){
   document.getElementById('typeBox').value = '';
 }
 
+function frameToUrl(frame){
+  if(typeof frame === 'string') return frame;
+  let blob = null;
+  if(frame instanceof Blob){
+    blob = frame;
+  } else if(frame instanceof ArrayBuffer){
+    blob = new Blob([frame], { type:'image/jpeg' });
+  } else if(frame && frame.type === 'Buffer' && Array.isArray(frame.data)){
+    blob = new Blob([new Uint8Array(frame.data)], { type:'image/jpeg' });
+  }
+  if(!blob) return '';
+  if(lastFrameUrl) URL.revokeObjectURL(lastFrameUrl);
+  lastFrameUrl = URL.createObjectURL(blob);
+  return lastFrameUrl;
+}
+
 function handleFrame(data){
   if(!data || !data.deviceId) return;
   const frame = data.frame || data.image;
   if(!frame) return;
 
+  const url = frameToUrl(frame);
+  if(!url) return;
+
   const img = document.getElementById('img-' + data.deviceId);
-  if(img && watching[data.deviceId]) img.src = frame;
+  if(img && watching[data.deviceId]) img.src = url;
 
   if(activeDeviceId === data.deviceId){
-    document.getElementById('remoteImg').src = frame;
+    frameCount++;
+    document.getElementById('remoteImg').src = url;
     document.getElementById('remoteImg').style.display = 'block';
     document.getElementById('remoteVideo').style.display = 'none';
     document.getElementById('viewerSub').textContent = 'LIVE • ' + new Date().toLocaleTimeString();
