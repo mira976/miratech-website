@@ -2,40 +2,196 @@
 <html>
 <head>
   <title>MiraTech Staff</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <script src="/socket.io/socket.io.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 30px; background: #f4f6f9; }
+    .card { max-width: 520px; margin: auto; background: white; padding: 28px; border-radius: 14px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+    h2 { color: #0b3d91; margin-bottom: 8px; }
+    p { color: #444; }
+    input, select { padding: 12px; width: 90%; max-width: 320px; margin: 8px 0; border: 1px solid #ccc; border-radius: 8px; }
+    button { padding: 13px 24px; background: #0b5ed7; color: white; border: none; border-radius: 8px; cursor: pointer; font-weight: bold; margin: 6px; }
+    button.stop { background: #c0392b; }
+    button:disabled { background: #999; cursor: not-allowed; }
+    #status { font-weight: bold; margin-top: 16px; }
+    #sharingBanner { display: none; background: #fff3cd; color: #664d03; padding: 12px; border-radius: 8px; margin: 14px 0; font-weight: bold; }
+    #messageBox { display: none; background: #e7f1ff; color: #084298; padding: 12px; border-radius: 8px; margin: 14px 0; }
+  </style>
 </head>
-<body style="font-family:Arial; text-align:center; padding:30px;">
-  <h2>MIRATECH Staff Screen Share</h2>
-  <p>Select this computer, then click Start Sharing. Keep this tab open.</p>
-  <select id="deviceId" style="padding:10px; width:260px;">
-    <option value="WS-001">MIRATECH-WS-001</option>
-    <option value="WS-002">MIRATECH-WS-002</option>
-    <option value="WS-003">MIRATECH-WS-003</option>
-  </select>
-  <br><br>
-  <button onclick="start()" style="padding:12px 25px; background:blue; color:white; border:none; cursor:pointer;">Start Sharing Screen</button>
-  <p id="status"></p>
-  <video id="vid" autoplay style="display:none;"></video>
+<body>
+  <div class="card">
+    <h2>MIRATECH Staff Screen Share</h2>
+    <p>Enter your name, select this computer, then click Start Sharing. Keep this tab open while sharing.</p>
+
+    <div id="sharingBanner">Screen sharing is ON. Your Boss can view this screen.</div>
+    <div id="messageBox"></div>
+
+    <input id="staffName" placeholder="Your name, e.g. John" />
+    <br>
+    <select id="deviceId">
+      <option value="WS-001">MIRATECH-WS-001</option>
+      <option value="WS-002">MIRATECH-WS-002</option>
+      <option value="WS-003">MIRATECH-WS-003</option>
+      <option value="WS-004">MIRATECH-WS-004</option>
+      <option value="WS-005">MIRATECH-WS-005</option>
+    </select>
+    <br>
+
+    <button id="startBtn" onclick="startSharing()">Start Sharing Screen</button>
+    <button id="stopBtn" class="stop" onclick="stopSharing()" disabled>Stop Sharing</button>
+
+    <p id="status">Connecting to server...</p>
+  </div>
+
+  <video id="vid" autoplay muted playsinline style="display:none;"></video>
   <canvas id="can" style="display:none;"></canvas>
 
 <script>
+const COMPANY_CODE = 'MIRA-VKLQ-VJ5A-MXZV';
 const socket = io();
-async function start(){
-  const id = document.getElementById('deviceId').value;
-  const stream = await navigator.mediaDevices.getDisplayMedia({video:true});
-  const vid = document.getElementById('vid');
-  vid.srcObject = stream;
-  socket.emit('staff-join', {id: id, pc_name: "MIRATECH-" + id});
-  document.getElementById('status').innerText = "Connected as MIRATECH-" + id + ". Sharing... Do not close this tab.";
-  const can = document.getElementById('can');
-  const ctx = can.getContext('2d');
-  setInterval(()=>{
-    if(vid.videoWidth){
-      can.width = 960; can.height = 540;
-      ctx.drawImage(vid,0,0,960,540);
-      socket.emit('screen', can.toDataURL('image/jpeg',0.5));
-    }
-  }, 500);
+
+let stream = null;
+let frameTimer = null;
+let approved = false;
+let sharing = false;
+
+const statusEl = document.getElementById('status');
+const startBtn = document.getElementById('startBtn');
+const stopBtn = document.getElementById('stopBtn');
+const banner = document.getElementById('sharingBanner');
+const messageBox = document.getElementById('messageBox');
+const vid = document.getElementById('vid');
+const can = document.getElementById('can');
+const ctx = can.getContext('2d');
+
+function getDeviceId() {
+  return document.getElementById('deviceId').value;
+}
+
+function getStaffName() {
+  return document.getElementById('staffName').value.trim() || 'Staff';
+}
+
+function setStatus(text) {
+  statusEl.innerText = text;
+}
+
+function registerDevice() {
+  socket.emit('device-register', {
+    companyCode: COMPANY_CODE,
+    deviceId: getDeviceId(),
+    staffName: getStaffName(),
+    hostname: 'MIRATECH-' + getDeviceId(),
+    os: navigator.platform || 'Web Browser'
+  });
+}
+
+socket.on('connect', () => {
+  setStatus('Connected to server. Registering this computer...');
+  registerDevice();
+});
+
+socket.on('device-pending', () => {
+  approved = false;
+  setStatus('Waiting for Boss approval. Please tell your Boss to approve MIRATECH-' + getDeviceId() + ' in the Boss Dashboard.');
+});
+
+socket.on('device-approved', () => {
+  approved = true;
+  setStatus('Approved by Boss. You can now click Start Sharing Screen.');
+});
+
+socket.on('device-error', (data) => {
+  setStatus('Error: ' + (data.message || 'Could not register this computer.'));
+});
+
+socket.on('request-screen', () => {
+  sendFrame();
+});
+
+socket.on('watch-start', () => {
+  if (!sharing) {
+    setStatus('Boss requested to view your screen. Please click Start Sharing Screen and select Entire Screen.');
+    startBtn.focus();
+  }
+});
+
+socket.on('control-start', () => {
+  if (!sharing) {
+    setStatus('Boss requested screen access. Please click Start Sharing Screen and select Entire Screen.');
+    startBtn.focus();
+  }
+});
+
+socket.on('control-stop', () => {
+  stopSharing();
+});
+
+socket.on('device-message', (data) => {
+  messageBox.style.display = 'block';
+  messageBox.innerText = 'Message from Boss: ' + (data.message || '');
+});
+
+document.getElementById('deviceId').addEventListener('change', registerDevice);
+document.getElementById('staffName').addEventListener('change', registerDevice);
+
+async function startSharing() {
+  try {
+    registerDevice();
+
+    stream = await navigator.mediaDevices.getDisplayMedia({
+      video: { frameRate: 10 },
+      audio: false
+    });
+
+    vid.srcObject = stream;
+    await vid.play();
+
+    sharing = true;
+    banner.style.display = 'block';
+    startBtn.disabled = true;
+    stopBtn.disabled = false;
+    setStatus('Sharing screen as MIRATECH-' + getDeviceId() + '. Do not close this tab.');
+
+    stream.getVideoTracks()[0].addEventListener('ended', stopSharing);
+
+    sendFrame();
+    frameTimer = setInterval(sendFrame, 500);
+  } catch (err) {
+    setStatus('Screen sharing was cancelled or blocked. Click Start Sharing Screen and select Entire Screen.');
+  }
+}
+
+function sendFrame() {
+  if (!sharing || !vid.videoWidth) return;
+
+  const width = 960;
+  const height = Math.round(960 * vid.videoHeight / vid.videoWidth) || 540;
+
+  can.width = width;
+  can.height = height;
+  ctx.drawImage(vid, 0, 0, width, height);
+
+  socket.emit('screen', {
+    deviceId: getDeviceId(),
+    image: can.toDataURL('image/jpeg', 0.55)
+  });
+}
+
+function stopSharing() {
+  if (frameTimer) clearInterval(frameTimer);
+  frameTimer = null;
+
+  if (stream) {
+    stream.getTracks().forEach(track => track.stop());
+    stream = null;
+  }
+
+  sharing = false;
+  banner.style.display = 'none';
+  startBtn.disabled = false;
+  stopBtn.disabled = true;
+  setStatus('Screen sharing stopped.');
 }
 </script>
 </body>
