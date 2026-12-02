@@ -6,7 +6,11 @@ const path = require('path');
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
-  cors: { origin: '*' }
+  cors: { origin: '*' },
+  maxHttpBufferSize: 5e6,
+  perMessageDeflate: false,
+  pingInterval: 10000,
+  pingTimeout: 20000
 });
 
 const PORT = process.env.PORT || 3000;
@@ -27,6 +31,10 @@ app.get('/boss.html', (req, res) => {
 
 app.get('/staff.html', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'staff.html'));
+});
+
+app.get('/health', (req, res) => {
+  res.json({ ok: true, service: 'MiraTech', time: new Date().toISOString() });
 });
 
 let devices = {};
@@ -55,8 +63,13 @@ function getDeviceSocket(deviceId) {
   return io.sockets.sockets.get(device.socketId);
 }
 
+function bossIsWatching(socket, deviceId) {
+  return socket.data && socket.data.watching && socket.data.watching.has(deviceId);
+}
+
 io.on('connection', (socket) => {
   socket.data.isBoss = false;
+  socket.data.watching = new Set();
 
   socket.on('boss-login', ({ password }) => {
     if (password === BOSS_PASSWORD) {
@@ -146,6 +159,7 @@ io.on('connection', (socket) => {
 
   socket.on('watch-start', ({ deviceId }) => {
     if (!isBoss(socket)) return;
+    socket.data.watching.add(deviceId);
     const staffSocket = getDeviceSocket(deviceId);
     if (staffSocket) {
       staffSocket.emit('watch-start', { deviceId });
@@ -155,12 +169,14 @@ io.on('connection', (socket) => {
 
   socket.on('watch-stop', ({ deviceId }) => {
     if (!isBoss(socket)) return;
+    socket.data.watching.delete(deviceId);
     const staffSocket = getDeviceSocket(deviceId);
     if (staffSocket) staffSocket.emit('watch-stop', { deviceId });
   });
 
   socket.on('control-start', ({ deviceId }) => {
     if (!isBoss(socket)) return;
+    socket.data.watching.add(deviceId);
     const staffSocket = getDeviceSocket(deviceId);
     if (staffSocket) {
       staffSocket.emit('control-start', { deviceId });
@@ -170,6 +186,7 @@ io.on('connection', (socket) => {
 
   socket.on('control-stop', ({ deviceId }) => {
     if (!isBoss(socket)) return;
+    socket.data.watching.delete(deviceId);
     const staffSocket = getDeviceSocket(deviceId);
     if (staffSocket) staffSocket.emit('control-stop', { deviceId });
   });
@@ -200,13 +217,16 @@ io.on('connection', (socket) => {
 
     if (devices[deviceId]) {
       devices[deviceId].online = true;
-      devices[deviceId].lastSeen = new Date().toLocaleString();
+      const now = Date.now();
+      if (!devices[deviceId]._lastSeenAt || now - devices[deviceId]._lastSeenAt > 5000) {
+        devices[deviceId]._lastSeenAt = now;
+        devices[deviceId].lastSeen = new Date().toLocaleString();
+      }
     }
 
     io.sockets.sockets.forEach((s) => {
-      if (isBoss(s)) {
-        s.emit('live-frame', { deviceId, frame: image, image });
-        s.emit('screen', { deviceId, frame: image, image });
+      if (isBoss(s) && bossIsWatching(s, deviceId)) {
+        s.volatile.emit('live-frame', { deviceId, frame: image, image });
       }
     });
   });
