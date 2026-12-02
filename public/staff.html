@@ -6,7 +6,12 @@
 </head>
 <body style="font-family:Arial; text-align:center; padding:30px;">
   <h2>MIRATECH Staff Screen Share</h2>
-  <input id="name" placeholder="Enter PC Name e.g. Staff 1" style="padding:10px; width:250px;">
+  <p>Select this computer, then click Start Sharing. Keep this tab open.</p>
+  <select id="deviceId" style="padding:10px; width:260px;">
+    <option value="WS-001">MIRATECH-WS-001</option>
+    <option value="WS-002">MIRATECH-WS-002</option>
+    <option value="WS-003">MIRATECH-WS-003</option>
+  </select>
   <br><br>
   <button onclick="start()" style="padding:12px 25px; background:blue; color:white; border:none; cursor:pointer;">Start Sharing Screen</button>
   <p id="status"></p>
@@ -16,12 +21,12 @@
 <script>
 const socket = io();
 async function start(){
-  const name = document.getElementById('name').value || "Unknown PC";
+  const id = document.getElementById('deviceId').value;
   const stream = await navigator.mediaDevices.getDisplayMedia({video:true});
   const vid = document.getElementById('vid');
   vid.srcObject = stream;
-  socket.emit('staff-join', {pc_name: name});
-  document.getElementById('status').innerText = "Connected as " + name + ". Sharing...";
+  socket.emit('staff-join', {id: id, pc_name: "MIRATECH-" + id});
+  document.getElementById('status').innerText = "Connected as MIRATECH-" + id + ". Sharing... Do not close this tab.";
   const can = document.getElementById('can');
   const ctx = can.getContext('2d');
   setInterval(()=>{
